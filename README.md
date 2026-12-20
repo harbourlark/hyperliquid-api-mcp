@@ -1,4 +1,4 @@
-# hyperliquid-mcp
+# hyperliquid-api-mcp
 
 A lightweight, read-only Model Context Protocol (MCP) server for querying live Hyperliquid market data, L2 order books, funding rates, OHLCV candles, recent trades, and public account state from Claude Desktop, Cursor, Windsurf, or any MCP-compatible client.
 
@@ -24,8 +24,8 @@ Built in TypeScript on top of [`@siebly/hyperliquid-api`](https://github.com/sie
 Requires Node.js 20+.
 
 ```bash
-git clone https://github.com/harbourlark/hyperliquid-mcp.git
-cd hyperliquid-mcp
+git clone https://github.com/harbourlark/hyperliquid-api-mcp.git
+cd hyperliquid-api-mcp
 npm install
 npm run build
 ```
@@ -39,7 +39,7 @@ npm run build
   "mcpServers": {
     "hyperliquid": {
       "command": "node",
-      "args": ["/absolute/path/to/hyperliquid-mcp/dist/index.js"]
+      "args": ["/absolute/path/to/hyperliquid-api-mcp/dist/index.js"]
     }
   }
 }
@@ -52,7 +52,7 @@ npm run build
   "mcpServers": {
     "hyperliquid": {
       "command": "node",
-      "args": ["/absolute/path/to/hyperliquid-mcp/dist/index.js"]
+      "args": ["/absolute/path/to/hyperliquid-api-mcp/dist/index.js"]
     }
   }
 }

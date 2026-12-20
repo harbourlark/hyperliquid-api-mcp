@@ -32,7 +32,7 @@ function errorResult(error: unknown) {
 }
 
 const server = new McpServer({
-  name: "hyperliquid-mcp",
+  name: "hyperliquid-api-mcp",
   version: "0.1.0"
 });
 
@@ -268,6 +268,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error("Fatal error starting hyperliquid-mcp:", err);
+  console.error("Fatal error starting hyperliquid-api-mcp:", err);
   process.exit(1);
 });
