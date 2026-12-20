@@ -19,6 +19,33 @@ Built in TypeScript on top of [`@siebly/hyperliquid-api`](https://github.com/sie
 | `get_open_orders` | Current open orders for any `0x` address |
 | `get_user_fills` | Recent fills for any `0x` address |
 
+## Install from npm
+
+Requires Node.js 20+. No clone needed: MCP clients can start the server with `npx`.
+
+```bash
+npx -y hyperliquid-api-mcp
+```
+
+Paste this into Claude Desktop (`claude_desktop_config.json`) or Cursor (`.cursor/mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "hyperliquid": {
+      "command": "npx",
+      "args": ["-y", "hyperliquid-api-mcp"]
+    }
+  }
+}
+```
+
+Or install it globally and point your client at the `hyperliquid-api-mcp` command:
+
+```bash
+npm install -g hyperliquid-api-mcp
+```
+
 ## Setup
 
 Requires Node.js 20+.
