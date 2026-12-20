@@ -1,0 +1,273 @@
+#!/usr/bin/env node
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { RestClient, type GetCandlesRequest } from "@siebly/hyperliquid-api";
+import { z } from "zod";
+
+const isTestnet = process.env.HYPERLIQUID_TESTNET === "true" || process.argv.includes("--testnet");
+const client = new RestClient({ testnet: isTestnet });
+
+const CANDLE_INTERVALS = [
+  "1m", "3m", "5m", "15m", "30m",
+  "1h", "2h", "4h", "8h", "12h",
+  "1d", "3d", "1w", "1M"
+] as const satisfies readonly GetCandlesRequest["interval"][];
+
+const evmAddressSchema = z
+  .string()
+  .regex(/^0x[a-fA-F0-9]{40}$/, "Expected a 42-character 0x EVM address");
+
+function jsonResult(data: unknown) {
+  return {
+    content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }]
+  };
+}
+
+function errorResult(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error);
+  return {
+    isError: true as const,
+    content: [{ type: "text" as const, text: `Hyperliquid request failed: ${message}` }]
+  };
+}
+
+const server = new McpServer({
+  name: "hyperliquid-mcp",
+  version: "0.1.0"
+});
+
+server.tool(
+  "get_all_mids",
+  "Get live mid prices for Hyperliquid markets. Pass optional coins to filter the response.",
+  {
+    coins: z.array(z.string().min(1)).optional().describe("Optional list of coin symbols, e.g. ['BTC', 'ETH', 'SOL', 'HYPE']"),
+    dex: z.string().optional().describe("Optional HIP-3 perp DEX name; omit for the default perp and spot markets")
+  },
+  async ({ coins, dex }) => {
+    try {
+      const mids = await client.getAllMids(dex ? { dex } : undefined);
+      if (coins && coins.length > 0) {
+        const wanted = new Set(coins.map(c => c.toUpperCase()));
+        const filtered: Record<string, string> = {};
+        for (const [k, v] of Object.entries(mids)) {
+          if (wanted.has(k.toUpperCase())) filtered[k] = v;
+        }
+        return jsonResult({ network: isTestnet ? "testnet" : "mainnet", mids: filtered });
+      }
+      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", count: Object.keys(mids).length, mids });
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+server.tool(
+  "get_order_book",
+  "Get a live L2 order book snapshot (up to 20 levels per side) for a Hyperliquid coin.",
+  {
+    coin: z.string().min(1).describe("Coin symbol, e.g. BTC, ETH, SOL, HYPE"),
+    depth: z.number().int().min(1).max(20).optional().describe("Max levels per side to return (default 10)"),
+    nSigFigs: z.union([z.literal(2), z.literal(3), z.literal(4), z.literal(5)]).optional().describe("Optional price aggregation significant figures")
+  },
+  async ({ coin, depth = 10, nSigFigs }) => {
+    try {
+      const book = await client.getOrderBook({ coin, nSigFigs });
+      if (!book) {
+        return jsonResult({ coin, error: "Order book not found for coin" });
+      }
+      const [bids, asks] = book.levels;
+      return jsonResult({
+        network: isTestnet ? "testnet" : "mainnet",
+        coin: book.coin,
+        time: book.time,
+        bids: bids.slice(0, depth),
+        asks: asks.slice(0, depth)
+      });
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+server.tool(
+  "get_perp_market_summary",
+  "Get Hyperliquid perpetual market metadata and live contexts (mark price, oracle price, funding rate, open interest, 24h volume).",
+  {
+    coins: z.array(z.string().min(1)).optional().describe("Optional coin filter, e.g. ['BTC', 'ETH', 'HYPE']"),
+    limit: z.number().int().min(1).max(100).optional().describe("Max markets to return sorted by 24h volume (default 20)"),
+    dex: z.string().optional().describe("Optional HIP-3 perp DEX name")
+  },
+  async ({ coins, limit = 20, dex }) => {
+    try {
+      const [meta, contexts] = await client.getPerpAssetContexts(dex ? { dex } : undefined);
+      const wanted = coins && coins.length > 0 ? new Set(coins.map(c => c.toUpperCase())) : null;
+      const rows = meta.universe
+        .map((asset, i) => {
+          const ctx = contexts[i];
+          return {
+            coin: asset.name,
+            maxLeverage: asset.maxLeverage,
+            szDecimals: asset.szDecimals,
+            markPx: ctx?.markPx,
+            oraclePx: ctx?.oraclePx,
+            midPx: ctx?.midPx,
+            funding: ctx?.funding,
+            openInterest: ctx?.openInterest,
+            dayNtlVlm: ctx?.dayNtlVlm
+          };
+        })
+        .filter(row => !wanted || wanted.has(row.coin.toUpperCase()))
+        .sort((a, b) => Number(b.dayNtlVlm ?? 0) - Number(a.dayNtlVlm ?? 0))
+        .slice(0, wanted ? wanted.size : limit);
+
+      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", count: rows.length, markets: rows });
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+server.tool(
+  "get_funding_history",
+  "Get historical hourly funding rates for a Hyperliquid perpetual market.",
+  {
+    coin: z.string().min(1).describe("Coin symbol, e.g. BTC, ETH, HYPE"),
+    hours: z.number().int().min(1).max(720).optional().describe("Lookback window in hours (default 24)")
+  },
+  async ({ coin, hours = 24 }) => {
+    try {
+      const endTime = Date.now();
+      const startTime = endTime - hours * 3_600_000;
+      const history = await client.getFundingHistory({ coin, startTime, endTime });
+      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", coin, count: history.length, history });
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+server.tool(
+  "get_predicted_fundings",
+  "Get predicted funding rates across venues from Hyperliquid's predictedFundings endpoint.",
+  {
+    coins: z.array(z.string().min(1)).optional().describe("Optional coin filter, e.g. ['BTC', 'ETH', 'SOL']")
+  },
+  async ({ coins }) => {
+    try {
+      const predicted = await client.getPredictedFundingRates();
+      const wanted = coins && coins.length > 0 ? new Set(coins.map(c => c.toUpperCase())) : null;
+      const filtered = wanted
+        ? predicted.filter(([coin]) => wanted.has(coin.toUpperCase()))
+        : predicted.slice(0, 25);
+      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", count: filtered.length, predicted: filtered });
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+server.tool(
+  "get_candles",
+  "Get OHLCV candle snapshots for a Hyperliquid market.",
+  {
+    coin: z.string().min(1).describe("Coin symbol, e.g. BTC, ETH, HYPE"),
+    interval: z.enum(CANDLE_INTERVALS).describe("Candle interval, e.g. 5m, 15m, 1h, 4h, 1d"),
+    hours: z.number().int().min(1).max(2160).optional().describe("Lookback window in hours (default 24)")
+  },
+  async ({ coin, interval, hours = 24 }) => {
+    try {
+      const endTime = Date.now();
+      const startTime = endTime - hours * 3_600_000;
+      const candles = await client.getCandles({ coin, interval, startTime, endTime });
+      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", coin, interval, count: candles.length, candles });
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+server.tool(
+  "get_recent_trades",
+  "Get recent public trades for a Hyperliquid market.",
+  {
+    coin: z.string().min(1).describe("Coin symbol, e.g. BTC, ETH, HYPE"),
+    limit: z.number().int().min(1).max(100).optional().describe("Max trades to return (default 20)")
+  },
+  async ({ coin, limit = 20 }) => {
+    try {
+      const trades = await client.getRecentTrades({ coin });
+      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", coin, count: Math.min(trades.length, limit), trades: trades.slice(0, limit) });
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+server.tool(
+  "get_account_summary",
+  "Get public Hyperliquid perpetual positions, margin summary, and spot balances for any 0x EVM address.",
+  {
+    user: evmAddressSchema.describe("Public 0x EVM wallet address"),
+    dex: z.string().optional().describe("Optional HIP-3 perp DEX name")
+  },
+  async ({ user, dex }) => {
+    try {
+      const [perpSummary, spotBalances] = await Promise.all([
+        client.getPerpAccountSummary(dex ? { user, dex } : { user }),
+        client.getSpotBalances({ user })
+      ]);
+      return jsonResult({
+        network: isTestnet ? "testnet" : "mainnet",
+        user,
+        perpSummary,
+        spotBalances
+      });
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+server.tool(
+  "get_open_orders",
+  "Get currently open Hyperliquid orders for a public 0x EVM address.",
+  {
+    user: evmAddressSchema.describe("Public 0x EVM wallet address"),
+    dex: z.string().optional().describe("Optional HIP-3 perp DEX name")
+  },
+  async ({ user, dex }) => {
+    try {
+      const orders = await client.getOpenOrders(dex ? { user, dex } : { user });
+      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", user, count: orders.length, orders });
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+server.tool(
+  "get_user_fills",
+  "Get recent Hyperliquid trade fills for a public 0x EVM address.",
+  {
+    user: evmAddressSchema.describe("Public 0x EVM wallet address"),
+    limit: z.number().int().min(1).max(100).optional().describe("Max fills to return (default 25)")
+  },
+  async ({ user, limit = 25 }) => {
+    try {
+      const fills = await client.getUserFills({ user });
+      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", user, count: Math.min(fills.length, limit), fills: fills.slice(0, limit) });
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+async function main() {
+  const transport = new StdioServerTransport();
+  await server.connect(transport);
+}
+
+main().catch((err) => {
+  console.error("Fatal error starting hyperliquid-mcp:", err);
+  process.exit(1);
+});

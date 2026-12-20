@@ -1,0 +1,39 @@
+{
+  "name": "hyperliquid-mcp",
+  "version": "0.1.0",
+  "description": "Read-only Model Context Protocol (MCP) server for Hyperliquid market data, order books, funding rates, candles, and public account state, built in TypeScript.",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "hyperliquid-mcp": "./dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "start": "node dist/index.js"
+  },
+  "keywords": [
+    "hyperliquid",
+    "mcp",
+    "model-context-protocol",
+    "claude",
+    "cursor",
+    "crypto",
+    "perpetuals",
+    "orderbook",
+    "typescript",
+    "nodejs"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "@siebly/hyperliquid-api": "^1.0.5",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.8.0"
+  }
+}
