@@ -1,0 +1,9 @@
+{
+  "servers": {
+    "hyperliquid": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "hyperliquid-api-mcp"]
+    }
+  }
+}
