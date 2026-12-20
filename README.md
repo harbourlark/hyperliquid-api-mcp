@@ -2,7 +2,7 @@
 
 A lightweight, read-only Model Context Protocol (MCP) server for querying live Hyperliquid market data, L2 order books, funding rates, OHLCV candles, recent trades, and public account state from Claude Desktop, Cursor, Windsurf, or any MCP-compatible client.
 
-Built in TypeScript on top of [`@siebly/hyperliquid-api`](https://github.com/sieblyio/hyperliquid-api) and `@modelcontextprotocol/sdk`.
+Built in TypeScript on top of [`@siebly/hyperliquid-api`](https://github.com/sieblyio/hyperliquid-api) ([docs](https://docs.siebly.com/hyperliquid/), [Siebly](https://siebly.io)) and `@modelcontextprotocol/sdk`.
 
 ## Tools included
 
