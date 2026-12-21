@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "test": "tsc -p tsconfig.test.json && node --test dist-test/analytics.test.js",
     "start": "node dist/index.js",
-    "smoke": "node examples/mcp-client-demo.mjs"
+    "smoke": "node examples/mcp-client-demo.mjs",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
   },
   "keywords": [
     "hyperliquid",
@@ -24,7 +25,13 @@
     "perpetuals",
     "orderbook",
     "typescript",
-    "nodejs"
+    "nodejs",
+    "hyperliquid-api",
+    "hyperliquid-sdk",
+    "hyperliquid-typescript-sdk",
+    "hyperliquid-javascript-sdk",
+    "crypto-exchange-api",
+    "siebly"
   ],
   "engines": {
     "node": ">=20.0.0"
@@ -39,13 +46,18 @@
     "typescript": "^5.8.0"
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md",
+    "LICENSE",
+    "SECURITY.md",
+    "CHANGELOG.md",
+    "llms-install.md"
   ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/harbourlark/hyperliquid-api-mcp.git"
   },
-  "homepage": "https://github.com/harbourlark/hyperliquid-api-mcp#readme",
+  "homepage": "https://docs.siebly.com/hyperliquid/",
   "bugs": {
     "url": "https://github.com/harbourlark/hyperliquid-api-mcp/issues"
   },
