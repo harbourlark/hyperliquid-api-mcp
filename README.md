@@ -5,6 +5,7 @@
 [![Licence: MIT](https://img.shields.io/badge/Licence-MIT-blue.svg)](https://github.com/harbourlark/hyperliquid-api-mcp/blob/main/package.json)
 [![Node.js >= 20](https://img.shields.io/badge/node-%3E%3D20-brightgreen.svg)](https://nodejs.org/)
 [![hyperliquid-api-mcp MCP server](https://glama.ai/mcp/servers/harbourlark/hyperliquid-api-mcp/badges/score.svg)](https://glama.ai/mcp/servers/harbourlark/hyperliquid-api-mcp)
+[![Official MCP Registry](https://img.shields.io/badge/MCP%20Registry-io.github.harbourlark%2Fhyperliquid--api--mcp-1f6feb)](https://registry.modelcontextprotocol.io/v0/servers?search=harbourlark)
 
 A lightweight, strictly read-only Model Context Protocol (MCP) server for querying live Hyperliquid perpetual and spot market data, L2 order books, funding rates, OHLCV candles, recent trades, and public `0x` account state from Claude Desktop, Claude Code, Cursor, Windsurf, VS Code, or any MCP-compatible client.
 
@@ -166,6 +167,7 @@ The [Glama MCP server listing for hyperliquid-api-mcp](https://glama.ai/mcp/serv
 - SDK repository: [`sieblyio/hyperliquid-api`](https://github.com/sieblyio/hyperliquid-api)
 - SDK documentation: [`docs.siebly.com/hyperliquid/`](https://docs.siebly.com/hyperliquid/)
 - Glama listing: [glama.ai/mcp/servers/harbourlark/hyperliquid-api-mcp](https://glama.ai/mcp/servers/harbourlark/hyperliquid-api-mcp)
+- Official MCP Registry: [`io.github.harbourlark/hyperliquid-api-mcp`](https://registry.modelcontextprotocol.io/v0/servers?search=harbourlark)
 - Full docs portal: [`docs.siebly.com`](https://docs.siebly.com/)
 - Siebly sites: [`siebly.io`](https://siebly.io) and [`siebly.com`](https://siebly.com)
 - Multi-exchange MCP server (all 10 Siebly SDKs): [`harbourlark/crypto-exchange-mcp-server`](https://github.com/harbourlark/crypto-exchange-mcp-server)
