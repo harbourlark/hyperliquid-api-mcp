@@ -3,6 +3,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { RestClient, type GetCandlesRequest } from "@siebly/hyperliquid-api";
 import { z } from "zod";
+import { estimateSlippage, rankFundingRates, orderBookImbalance } from "./analytics.js";
 
 const isTestnet = process.env.HYPERLIQUID_TESTNET === "true" || process.argv.includes("--testnet");
 const client = new RestClient({ testnet: isTestnet });
@@ -33,7 +34,7 @@ function errorResult(error: unknown) {
 
 const server = new McpServer({
   name: "hyperliquid-api-mcp",
-  version: "0.1.0"
+  version: "1.1.0"
 });
 
 server.tool(
@@ -256,6 +257,98 @@ server.tool(
     try {
       const fills = await client.getUserFills({ user });
       return jsonResult({ network: isTestnet ? "testnet" : "mainnet", user, count: Math.min(fills.length, limit), fills: fills.slice(0, limit) });
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+server.tool(
+  "estimate_order_slippage",
+  "Estimate the average fill price and slippage of a market order by walking the live Hyperliquid L2 order book for a coin, side, and size (coin units) or USD notional. Returns VWAP fill price, best bid and ask, spread in bps, estimated slippage versus mid in bps, price impact versus the touch, levels walked, and estimated maker and taker fees at base tier.",
+  {
+    coin: z.string().min(1).describe("Coin symbol, e.g. BTC, ETH, SOL, HYPE"),
+    side: z.enum(["buy", "sell"]).describe("buy walks the asks, sell walks the bids"),
+    size: z.number().positive().optional().describe("Order size in coin units. Provide either size or notionalUsd"),
+    notionalUsd: z.number().positive().optional().describe("Order size in USD notional. Provide either size or notionalUsd"),
+    nSigFigs: z.union([z.literal(2), z.literal(3), z.literal(4), z.literal(5)]).optional().describe("Optional price aggregation significant figures")
+  },
+  async ({ coin, side, size, notionalUsd, nSigFigs }) => {
+    try {
+      if ((size === undefined) === (notionalUsd === undefined)) {
+        return errorResult(new Error("Provide exactly one of size or notionalUsd"));
+      }
+      const book = await client.getOrderBook({ coin, nSigFigs });
+      if (!book) {
+        return jsonResult({ coin, error: "Order book not found for coin" });
+      }
+      const estimate = estimateSlippage(book, { coin: book.coin, side, size, notionalUsd });
+      return jsonResult({
+        network: isTestnet ? "testnet" : "mainnet",
+        time: book.time,
+        ...estimate,
+        note: "Hyperliquid L2 snapshots return up to 20 levels per side, so very large orders may exceed visible depth."
+      });
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+server.tool(
+  "get_top_funding_rates",
+  "Screen live Hyperliquid perpetual markets by current funding rate. Returns the highest positive hourly and annualised funding rates (shorts receive funding) and the most negative rates (longs receive funding), with mark price, open interest, and 24h notional volume, for carry and funding rate screening.",
+  {
+    limit: z.number().int().min(1).max(50).optional().describe("Max markets per list (default 10)"),
+    minDayNotionalVolumeUsd: z.number().min(0).optional().describe("Skip markets below this 24h notional volume in USD (default 0)"),
+    minOpenInterestUsd: z.number().min(0).optional().describe("Skip markets below this open interest in USD (default 0)"),
+    dex: z.string().optional().describe("Optional HIP-3 perp DEX name")
+  },
+  async ({ limit = 10, minDayNotionalVolumeUsd = 0, minOpenInterestUsd = 0, dex }) => {
+    try {
+      const [meta, contexts] = await client.getPerpAssetContexts(dex ? { dex } : undefined);
+      const markets = meta.universe.map((asset, i) => ({
+        coin: asset.name,
+        isDelisted: asset.isDelisted,
+        funding: contexts[i]?.funding,
+        markPx: contexts[i]?.markPx,
+        openInterest: contexts[i]?.openInterest,
+        dayNtlVlm: contexts[i]?.dayNtlVlm,
+        premium: contexts[i]?.premium
+      }));
+      const ranked = rankFundingRates(markets, { limit, minDayNotionalVolumeUsd, minOpenInterestUsd });
+      return jsonResult({
+        network: isTestnet ? "testnet" : "mainnet",
+        dex: dex ?? null,
+        filters: { limit, minDayNotionalVolumeUsd, minOpenInterestUsd },
+        annualisation: "hourly rate x 24 x 365",
+        ...ranked
+      });
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+server.tool(
+  "get_order_book_imbalance",
+  "Measure resting bid versus ask liquidity on the live Hyperliquid L2 order book for a coin. Returns bid and ask depth in coin units and USD, the imbalance ratio from -1 (ask heavy) to 1 (bid heavy), spread in bps, and an optional imbalance within a price band around the mid.",
+  {
+    coin: z.string().min(1).describe("Coin symbol, e.g. BTC, ETH, SOL, HYPE"),
+    depth: z.number().int().min(1).max(20).optional().describe("Levels per side to include (default 10)"),
+    bandBps: z.number().positive().max(1000).optional().describe("Optional price band around the mid in bps for a second imbalance reading"),
+    nSigFigs: z.union([z.literal(2), z.literal(3), z.literal(4), z.literal(5)]).optional().describe("Optional price aggregation significant figures")
+  },
+  async ({ coin, depth = 10, bandBps, nSigFigs }) => {
+    try {
+      const book = await client.getOrderBook({ coin, nSigFigs });
+      if (!book) {
+        return jsonResult({ coin, error: "Order book not found for coin" });
+      }
+      return jsonResult({
+        network: isTestnet ? "testnet" : "mainnet",
+        ...orderBookImbalance(book, { depth, bandBps })
+      });
     } catch (err) {
       return errorResult(err);
     }

@@ -36,8 +36,8 @@ async function main() {
   try {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name);
-    if (names.length !== 10) {
-      throw new Error(`Expected 10 tools, got ${names.length}: ${names.join(", ")}`);
+    if (names.length !== 13) {
+      throw new Error(`Expected 13 tools, got ${names.length}: ${names.join(", ")}`);
     }
     console.log(`[PASS] listTools: ${names.length} tools registered (${names.join(", ")})`);
 
@@ -89,6 +89,24 @@ async function main() {
       "get_account_summary"
     );
     console.log(`[PASS] get_account_summary (HLP vault): accountValue=${account.perpSummary?.marginSummary?.accountValue ?? "n/a"}`);
+
+    const slip = parseJsonToolResult(
+      await client.callTool({ name: "estimate_order_slippage", arguments: { coin: "BTC", side: "buy", notionalUsd: 250000 } }),
+      "estimate_order_slippage"
+    );
+    console.log(`[PASS] estimate_order_slippage (BTC buy $250,000): vwap=${slip.vwapFillPrice}, slippage=${slip.estimatedSlippageBps} bps, levels=${slip.levelsWalked}`);
+
+    const topFunding = parseJsonToolResult(
+      await client.callTool({ name: "get_top_funding_rates", arguments: { limit: 3, minDayNotionalVolumeUsd: 1000000 } }),
+      "get_top_funding_rates"
+    );
+    console.log(`[PASS] get_top_funding_rates: screened ${topFunding.marketsScreened} markets, top positive=${topFunding.highestPositive[0]?.coin}, most negative=${topFunding.mostNegative[0]?.coin}`);
+
+    const imbalance = parseJsonToolResult(
+      await client.callTool({ name: "get_order_book_imbalance", arguments: { coin: "ETH", depth: 10 } }),
+      "get_order_book_imbalance"
+    );
+    console.log(`[PASS] get_order_book_imbalance (ETH, 10 levels): imbalance=${imbalance.imbalance} (${imbalance.pressure})`);
 
     console.log("All live MCP stdio smoke checks passed.");
   } finally {
