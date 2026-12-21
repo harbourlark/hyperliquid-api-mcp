@@ -32,6 +32,13 @@ function errorResult(error: unknown) {
   };
 }
 
+const READ_ONLY_ANNOTATIONS = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: true,
+} as const;
+
 const server = new McpServer({
   name: "hyperliquid-api-mcp",
   version: "1.1.0"
@@ -44,6 +51,7 @@ server.tool(
     coins: z.array(z.string().min(1)).optional().describe("Optional list of coin symbols, e.g. ['BTC', 'ETH', 'SOL', 'HYPE']"),
     dex: z.string().optional().describe("Optional HIP-3 perp DEX name; omit for the default perp and spot markets")
   },
+  READ_ONLY_ANNOTATIONS,
   async ({ coins, dex }) => {
     try {
       const mids = await client.getAllMids(dex ? { dex } : undefined);
@@ -70,6 +78,7 @@ server.tool(
     depth: z.number().int().min(1).max(20).optional().describe("Max levels per side to return (default 10)"),
     nSigFigs: z.union([z.literal(2), z.literal(3), z.literal(4), z.literal(5)]).optional().describe("Optional price aggregation significant figures")
   },
+  READ_ONLY_ANNOTATIONS,
   async ({ coin, depth = 10, nSigFigs }) => {
     try {
       const book = await client.getOrderBook({ coin, nSigFigs });
@@ -98,6 +107,7 @@ server.tool(
     limit: z.number().int().min(1).max(100).optional().describe("Max markets to return sorted by 24h volume (default 20)"),
     dex: z.string().optional().describe("Optional HIP-3 perp DEX name")
   },
+  READ_ONLY_ANNOTATIONS,
   async ({ coins, limit = 20, dex }) => {
     try {
       const [meta, contexts] = await client.getPerpAssetContexts(dex ? { dex } : undefined);
@@ -135,6 +145,7 @@ server.tool(
     coin: z.string().min(1).describe("Coin symbol, e.g. BTC, ETH, HYPE"),
     hours: z.number().int().min(1).max(720).optional().describe("Lookback window in hours (default 24)")
   },
+  READ_ONLY_ANNOTATIONS,
   async ({ coin, hours = 24 }) => {
     try {
       const endTime = Date.now();
@@ -153,6 +164,7 @@ server.tool(
   {
     coins: z.array(z.string().min(1)).optional().describe("Optional coin filter, e.g. ['BTC', 'ETH', 'SOL']")
   },
+  READ_ONLY_ANNOTATIONS,
   async ({ coins }) => {
     try {
       const predicted = await client.getPredictedFundingRates();
@@ -175,6 +187,7 @@ server.tool(
     interval: z.enum(CANDLE_INTERVALS).describe("Candle interval, e.g. 5m, 15m, 1h, 4h, 1d"),
     hours: z.number().int().min(1).max(2160).optional().describe("Lookback window in hours (default 24)")
   },
+  READ_ONLY_ANNOTATIONS,
   async ({ coin, interval, hours = 24 }) => {
     try {
       const endTime = Date.now();
@@ -194,6 +207,7 @@ server.tool(
     coin: z.string().min(1).describe("Coin symbol, e.g. BTC, ETH, HYPE"),
     limit: z.number().int().min(1).max(100).optional().describe("Max trades to return (default 20)")
   },
+  READ_ONLY_ANNOTATIONS,
   async ({ coin, limit = 20 }) => {
     try {
       const trades = await client.getRecentTrades({ coin });
@@ -211,6 +225,7 @@ server.tool(
     user: evmAddressSchema.describe("Public 0x EVM wallet address"),
     dex: z.string().optional().describe("Optional HIP-3 perp DEX name")
   },
+  READ_ONLY_ANNOTATIONS,
   async ({ user, dex }) => {
     try {
       const [perpSummary, spotBalances] = await Promise.all([
@@ -236,6 +251,7 @@ server.tool(
     user: evmAddressSchema.describe("Public 0x EVM wallet address"),
     dex: z.string().optional().describe("Optional HIP-3 perp DEX name")
   },
+  READ_ONLY_ANNOTATIONS,
   async ({ user, dex }) => {
     try {
       const orders = await client.getOpenOrders(dex ? { user, dex } : { user });
@@ -253,6 +269,7 @@ server.tool(
     user: evmAddressSchema.describe("Public 0x EVM wallet address"),
     limit: z.number().int().min(1).max(100).optional().describe("Max fills to return (default 25)")
   },
+  READ_ONLY_ANNOTATIONS,
   async ({ user, limit = 25 }) => {
     try {
       const fills = await client.getUserFills({ user });
@@ -273,6 +290,7 @@ server.tool(
     notionalUsd: z.number().positive().optional().describe("Order size in USD notional. Provide either size or notionalUsd"),
     nSigFigs: z.union([z.literal(2), z.literal(3), z.literal(4), z.literal(5)]).optional().describe("Optional price aggregation significant figures")
   },
+  READ_ONLY_ANNOTATIONS,
   async ({ coin, side, size, notionalUsd, nSigFigs }) => {
     try {
       if ((size === undefined) === (notionalUsd === undefined)) {
@@ -304,6 +322,7 @@ server.tool(
     minOpenInterestUsd: z.number().min(0).optional().describe("Skip markets below this open interest in USD (default 0)"),
     dex: z.string().optional().describe("Optional HIP-3 perp DEX name")
   },
+  READ_ONLY_ANNOTATIONS,
   async ({ limit = 10, minDayNotionalVolumeUsd = 0, minOpenInterestUsd = 0, dex }) => {
     try {
       const [meta, contexts] = await client.getPerpAssetContexts(dex ? { dex } : undefined);
@@ -339,6 +358,7 @@ server.tool(
     bandBps: z.number().positive().max(1000).optional().describe("Optional price band around the mid in bps for a second imbalance reading"),
     nSigFigs: z.union([z.literal(2), z.literal(3), z.literal(4), z.literal(5)]).optional().describe("Optional price aggregation significant figures")
   },
+  READ_ONLY_ANNOTATIONS,
   async ({ coin, depth = 10, bandBps, nSigFigs }) => {
     try {
       const book = await client.getOrderBook({ coin, nSigFigs });
