@@ -1,0 +1,22 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.harbourlark/hyperliquid-api-mcp",
+  "title": "Hyperliquid API MCP Server",
+  "description": "Read-only MCP server for Hyperliquid order books, funding rates, candles, and public state.",
+  "websiteUrl": "https://docs.siebly.com/hyperliquid/",
+  "repository": {
+    "url": "https://github.com/harbourlark/hyperliquid-api-mcp",
+    "source": "github"
+  },
+  "version": "0.1.1",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "hyperliquid-api-mcp",
+      "version": "0.1.1",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

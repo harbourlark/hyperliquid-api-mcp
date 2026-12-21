@@ -1,11 +1,11 @@
 {
   "name": "hyperliquid-api-mcp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Read-only Model Context Protocol (MCP) server for Hyperliquid market data, order books, funding rates, candles, and public account state, built in TypeScript.",
   "type": "module",
   "license": "MIT",
   "bin": {
-    "hyperliquid-api-mcp": "./dist/index.js"
+    "hyperliquid-api-mcp": "dist/index.js"
   },
   "scripts": {
     "build": "tsc",
@@ -47,5 +47,6 @@
   "homepage": "https://github.com/harbourlark/hyperliquid-api-mcp#readme",
   "bugs": {
     "url": "https://github.com/harbourlark/hyperliquid-api-mcp/issues"
-  }
+  },
+  "mcpName": "io.github.harbourlark/hyperliquid-api-mcp"
 }
