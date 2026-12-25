@@ -7,7 +7,7 @@
 [![hyperliquid-api-mcp MCP server](https://glama.ai/mcp/servers/harbourlark/hyperliquid-api-mcp/badges/score.svg)](https://glama.ai/mcp/servers/harbourlark/hyperliquid-api-mcp)
 [![Official MCP Registry](https://img.shields.io/badge/MCP%20Registry-io.github.harbourlark%2Fhyperliquid--api--mcp-1f6feb)](https://registry.modelcontextprotocol.io/v0/servers?search=harbourlark)
 
-A lightweight, strictly read-only Model Context Protocol (MCP) server for querying live Hyperliquid perpetual and spot market data, L2 order books, funding rates, OHLCV candles, recent trades, and public `0x` account state from Claude Desktop, Claude Code, Cursor, Windsurf, VS Code, or any MCP-compatible client.
+A lightweight, strictly read-only Model Context Protocol (MCP) server for querying live Hyperliquid perpetual and spot market data, L2 order books, funding rates, OHLCV candles, recent trades, and public `0x` account state from Claude Desktop, Claude Code, OpenAI Codex CLI, Gemini CLI, OpenCode, Cursor, Windsurf, VS Code, or any MCP-compatible client.
 
 Built in TypeScript on top of [`@siebly/hyperliquid-api`](https://github.com/sieblyio/hyperliquid-api) ([Hyperliquid API SDK documentation](https://docs.siebly.com/hyperliquid/), [Siebly overview](https://siebly.io/sdk/hyperliquid/javascript), [siebly.com](https://siebly.com)) and `@modelcontextprotocol/sdk`.
 
@@ -48,6 +48,42 @@ Add to `claude_desktop_config.json` (also saved in [`examples/claude_desktop_con
 
 ```bash
 claude mcp add hyperliquid -- npx -y hyperliquid-api-mcp
+```
+
+### OpenAI Codex CLI
+
+```bash
+codex mcp add hyperliquid -- npx -y hyperliquid-api-mcp
+```
+
+### Gemini CLI
+
+Add to `~/.gemini/settings.json`:
+
+```json
+{
+  "mcpServers": {
+    "hyperliquid": {
+      "command": "npx",
+      "args": ["-y", "hyperliquid-api-mcp"]
+    }
+  }
+}
+```
+
+### OpenCode
+
+Add to `opencode.json`:
+
+```json
+{
+  "mcp": {
+    "hyperliquid": {
+      "type": "local",
+      "command": ["npx", "-y", "hyperliquid-api-mcp"]
+    }
+  }
+}
 ```
 
 ### Cursor
