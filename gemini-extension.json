@@ -1,0 +1,15 @@
+{
+  "name": "hyperliquid-api-mcp",
+  "version": "1.1.0",
+  "description": "Read-only Hyperliquid DEX perpetual and spot market data MCP server (order books, funding rates, OHLCV candles, recent trades, slippage estimates, and public 0x account state) built in TypeScript on @siebly/hyperliquid-api.",
+  "contextFileName": "GEMINI.md",
+  "mcpServers": {
+    "hyperliquid": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "hyperliquid-api-mcp@1.1.0"
+      ]
+    }
+  }
+}

@@ -58,7 +58,13 @@ codex mcp add hyperliquid -- npx -y hyperliquid-api-mcp
 
 ### Gemini CLI
 
-Add to `~/.gemini/settings.json`:
+Install directly as a Gemini CLI extension:
+
+```bash
+gemini extensions install https://github.com/harbourlark/hyperliquid-api-mcp
+```
+
+Or add manually to `~/.gemini/settings.json`:
 
 ```json
 {
