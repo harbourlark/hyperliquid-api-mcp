@@ -127,6 +127,22 @@ Add to `.vscode/mcp.json` (also saved in [`examples/vscode-mcp.json`](./examples
 
 Add the same `mcpServers.hyperliquid` block shown above to your Windsurf `mcp_config.json`.
 
+### Zed
+
+Add the server under `context_servers` in your Zed `settings.json` (or via **Settings > AI > MCP Servers > Add Local Server**):
+
+```json
+{
+  "context_servers": {
+    "hyperliquid": {
+      "command": "npx",
+      "args": ["-y", "hyperliquid-api-mcp"],
+      "env": {}
+    }
+  }
+}
+```
+
 ### Test interactively with MCP Inspector
 
 ```bash
