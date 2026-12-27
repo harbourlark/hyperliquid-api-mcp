@@ -24,12 +24,80 @@ function jsonResult(data: unknown) {
   };
 }
 
-function errorResult(error: unknown) {
-  const message = error instanceof Error ? error.message : String(error);
+const COIN_HINT =
+  "Use a perpetual ticker such as BTC, a spot pair such as PURR/USDC or @107, or a HIP-3 coin such as xyz:AAPL. Letter case is ignored.";
+
+function errorResult(error: unknown, prefix = "Hyperliquid request failed") {
   return {
     isError: true as const,
-    content: [{ type: "text" as const, text: `Hyperliquid request failed: ${message}` }]
+    content: [{ type: "text" as const, text: `${prefix}: ${formatError(error)}` }]
   };
+}
+
+/** Readable message for any rejection, including non-Error objects that String() renders as "[object Object]". */
+function formatError(error: unknown): string {
+  if (error instanceof Error) {
+    return error.message.replace(/\s*Call refreshAssetMetadata\(\) after a new listing\./, "").trim();
+  }
+  if (typeof error === "string") return error;
+  if (error && typeof error === "object") {
+    const message = (error as Record<string, unknown>).message;
+    if (typeof message === "string" && message) return message;
+    try {
+      return JSON.stringify(error) ?? "Unknown error";
+    } catch {
+      return "Unknown error";
+    }
+  }
+  return String(error);
+}
+
+function isUnknownCoinError(error: unknown): boolean {
+  return error instanceof Error && error.message.startsWith("Unknown Hyperliquid asset");
+}
+
+/**
+ * Resolves a coin to the name Hyperliquid expects in requests: spot pairs such as
+ * HYPE/USDC become @107, and lower-case input such as btc is retried as BTC.
+ */
+async function resolveCoin(coin: string): Promise<string> {
+  try {
+    return await client.nameToCoin(coin);
+  } catch (err) {
+    const upper = coin.toUpperCase();
+    if (isUnknownCoinError(err) && upper !== coin) {
+      try {
+        return await client.nameToCoin(upper);
+      } catch {
+        // fall through to the unknown coin message
+      }
+    }
+    if (isUnknownCoinError(err)) {
+      throw new Error(`Unknown Hyperliquid coin "${coin}". ${COIN_HINT}`);
+    }
+    throw err;
+  }
+}
+
+async function assertKnownDex(dex: string | undefined): Promise<void> {
+  if (!dex) return;
+  const dexes = await client.getPerpDexs();
+  const names = dexes.flatMap(d => (d ? [d.name] : []));
+  if (!names.includes(dex)) {
+    throw new Error(`Unknown HIP-3 perp DEX "${dex}". Known DEX names: ${names.join(", ")}. Omit dex for the default perpetual markets.`);
+  }
+}
+
+/** Matches a requested coin against a response key, accepting lower case and a bare HIP-3 ticker such as AAPL for xyz:AAPL. */
+function coinMatches(key: string, wanted: string, dex?: string): boolean {
+  const k = key.toUpperCase();
+  const w = wanted.toUpperCase();
+  if (k === w) return true;
+  return Boolean(dex) && k === `${dex!.toUpperCase()}:${w}`;
+}
+
+function unmatchedCoins(requested: string[], keys: string[], dex?: string): string[] {
+  return requested.filter(w => !keys.some(k => coinMatches(k, w, dex)));
 }
 
 const READ_ONLY_ANNOTATIONS = {
@@ -54,14 +122,19 @@ server.tool(
   READ_ONLY_ANNOTATIONS,
   async ({ coins, dex }) => {
     try {
+      await assertKnownDex(dex);
       const mids = await client.getAllMids(dex ? { dex } : undefined);
       if (coins && coins.length > 0) {
-        const wanted = new Set(coins.map(c => c.toUpperCase()));
         const filtered: Record<string, string> = {};
         for (const [k, v] of Object.entries(mids)) {
-          if (wanted.has(k.toUpperCase())) filtered[k] = v;
+          if (coins.some(c => coinMatches(k, c, dex))) filtered[k] = v;
         }
-        return jsonResult({ network: isTestnet ? "testnet" : "mainnet", mids: filtered });
+        const unmatched = unmatchedCoins(coins, Object.keys(mids), dex);
+        return jsonResult({
+          network: isTestnet ? "testnet" : "mainnet",
+          mids: filtered,
+          ...(unmatched.length > 0 ? { unmatchedCoins: unmatched, hint: COIN_HINT } : {})
+        });
       }
       return jsonResult({ network: isTestnet ? "testnet" : "mainnet", count: Object.keys(mids).length, mids });
     } catch (err) {
@@ -81,7 +154,7 @@ server.tool(
   READ_ONLY_ANNOTATIONS,
   async ({ coin, depth = 10, nSigFigs }) => {
     try {
-      const book = await client.getOrderBook({ coin, nSigFigs });
+      const book = await client.getOrderBook({ coin: await resolveCoin(coin), nSigFigs });
       if (!book) {
         return jsonResult({ coin, error: "Order book not found for coin" });
       }
@@ -110,8 +183,9 @@ server.tool(
   READ_ONLY_ANNOTATIONS,
   async ({ coins, limit = 20, dex }) => {
     try {
+      await assertKnownDex(dex);
       const [meta, contexts] = await client.getPerpAssetContexts(dex ? { dex } : undefined);
-      const wanted = coins && coins.length > 0 ? new Set(coins.map(c => c.toUpperCase())) : null;
+      const wanted = coins && coins.length > 0 ? coins : null;
       const rows = meta.universe
         .map((asset, i) => {
           const ctx = contexts[i];
@@ -127,11 +201,17 @@ server.tool(
             dayNtlVlm: ctx?.dayNtlVlm
           };
         })
-        .filter(row => !wanted || wanted.has(row.coin.toUpperCase()))
+        .filter(row => !wanted || wanted.some(c => coinMatches(row.coin, c, dex)))
         .sort((a, b) => Number(b.dayNtlVlm ?? 0) - Number(a.dayNtlVlm ?? 0))
-        .slice(0, wanted ? wanted.size : limit);
+        .slice(0, wanted ? wanted.length : limit);
 
-      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", count: rows.length, markets: rows });
+      const unmatched = wanted ? unmatchedCoins(wanted, meta.universe.map(a => a.name), dex) : [];
+      return jsonResult({
+        network: isTestnet ? "testnet" : "mainnet",
+        count: rows.length,
+        markets: rows,
+        ...(unmatched.length > 0 ? { unmatchedCoins: unmatched, hint: COIN_HINT } : {})
+      });
     } catch (err) {
       return errorResult(err);
     }
@@ -150,7 +230,11 @@ server.tool(
     try {
       const endTime = Date.now();
       const startTime = endTime - hours * 3_600_000;
-      const history = await client.getFundingHistory({ coin, startTime, endTime });
+      const resolved = await resolveCoin(coin);
+      if (resolved.startsWith("@") || resolved.includes("/")) {
+        throw new Error(`"${coin}" is a spot pair (${resolved}). Funding history is only available for perpetual markets.`);
+      }
+      const history = await client.getFundingHistory({ coin: resolved, startTime, endTime });
       return jsonResult({ network: isTestnet ? "testnet" : "mainnet", coin, count: history.length, history });
     } catch (err) {
       return errorResult(err);
@@ -168,11 +252,17 @@ server.tool(
   async ({ coins }) => {
     try {
       const predicted = await client.getPredictedFundingRates();
-      const wanted = coins && coins.length > 0 ? new Set(coins.map(c => c.toUpperCase())) : null;
+      const wanted = coins && coins.length > 0 ? coins : null;
       const filtered = wanted
-        ? predicted.filter(([coin]) => wanted.has(coin.toUpperCase()))
+        ? predicted.filter(([coin]) => wanted.some(c => coinMatches(coin, c)))
         : predicted.slice(0, 25);
-      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", count: filtered.length, predicted: filtered });
+      const unmatched = wanted ? unmatchedCoins(wanted, predicted.map(([coin]) => coin)) : [];
+      return jsonResult({
+        network: isTestnet ? "testnet" : "mainnet",
+        count: filtered.length,
+        predicted: filtered,
+        ...(unmatched.length > 0 ? { unmatchedCoins: unmatched, hint: COIN_HINT } : {})
+      });
     } catch (err) {
       return errorResult(err);
     }
@@ -192,7 +282,7 @@ server.tool(
     try {
       const endTime = Date.now();
       const startTime = endTime - hours * 3_600_000;
-      const candles = await client.getCandles({ coin, interval, startTime, endTime });
+      const candles = await client.getCandles({ coin: await resolveCoin(coin), interval, startTime, endTime });
       return jsonResult({ network: isTestnet ? "testnet" : "mainnet", coin, interval, count: candles.length, candles });
     } catch (err) {
       return errorResult(err);
@@ -210,7 +300,7 @@ server.tool(
   READ_ONLY_ANNOTATIONS,
   async ({ coin, limit = 20 }) => {
     try {
-      const trades = await client.getRecentTrades({ coin });
+      const trades = await client.getRecentTrades({ coin: await resolveCoin(coin) });
       return jsonResult({ network: isTestnet ? "testnet" : "mainnet", coin, count: Math.min(trades.length, limit), trades: trades.slice(0, limit) });
     } catch (err) {
       return errorResult(err);
@@ -228,6 +318,7 @@ server.tool(
   READ_ONLY_ANNOTATIONS,
   async ({ user, dex }) => {
     try {
+      await assertKnownDex(dex);
       const [perpSummary, spotBalances] = await Promise.all([
         client.getPerpAccountSummary(dex ? { user, dex } : { user }),
         client.getSpotBalances({ user })
@@ -254,6 +345,7 @@ server.tool(
   READ_ONLY_ANNOTATIONS,
   async ({ user, dex }) => {
     try {
+      await assertKnownDex(dex);
       const orders = await client.getOpenOrders(dex ? { user, dex } : { user });
       return jsonResult({ network: isTestnet ? "testnet" : "mainnet", user, count: orders.length, orders });
     } catch (err) {
@@ -294,9 +386,9 @@ server.tool(
   async ({ coin, side, size, notionalUsd, nSigFigs }) => {
     try {
       if ((size === undefined) === (notionalUsd === undefined)) {
-        return errorResult(new Error("Provide exactly one of size or notionalUsd"));
+        return errorResult(new Error("Provide exactly one of size or notionalUsd"), "Invalid input");
       }
-      const book = await client.getOrderBook({ coin, nSigFigs });
+      const book = await client.getOrderBook({ coin: await resolveCoin(coin), nSigFigs });
       if (!book) {
         return jsonResult({ coin, error: "Order book not found for coin" });
       }
@@ -325,6 +417,7 @@ server.tool(
   READ_ONLY_ANNOTATIONS,
   async ({ limit = 10, minDayNotionalVolumeUsd = 0, minOpenInterestUsd = 0, dex }) => {
     try {
+      await assertKnownDex(dex);
       const [meta, contexts] = await client.getPerpAssetContexts(dex ? { dex } : undefined);
       const markets = meta.universe.map((asset, i) => ({
         coin: asset.name,
@@ -361,7 +454,7 @@ server.tool(
   READ_ONLY_ANNOTATIONS,
   async ({ coin, depth = 10, bandBps, nSigFigs }) => {
     try {
-      const book = await client.getOrderBook({ coin, nSigFigs });
+      const book = await client.getOrderBook({ coin: await resolveCoin(coin), nSigFigs });
       if (!book) {
         return jsonResult({ coin, error: "Order book not found for coin" });
       }

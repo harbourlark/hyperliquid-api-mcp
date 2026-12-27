@@ -169,6 +169,294 @@ All 13 tools return pretty-printed JSON payloads with `network: "mainnet" | "tes
 | `get_top_funding_rates` | `limit?: 1..50` (default `10`), `minDayNotionalVolumeUsd?: number`, `minOpenInterestUsd?: number`, `dex?: string` | Highest positive and most negative live hourly and annualised funding rates, with mark price, open interest, and 24h notional volume. |
 | `get_order_book_imbalance` | `coin: string`, `depth?: 1..20` (default `10`), `bandBps?: number`, `nSigFigs?: 2 \| 3 \| 4 \| 5` | Resting bid and ask depth in coin units and USD, imbalance ratio from -1 to 1, spread in bps, and optional imbalance within a price band around the mid. |
 
+
+### Coin names
+
+- Perpetual markets use the base ticker, for example `BTC`, `ETH`, `HYPE` or `kPEPE`, not `BTCUSDT`.
+- Spot pairs use `PURR/USDC` or the `@<index>` form, for example `@107` for HYPE/USDC. Spot pair names such as `HYPE/USDC` are also accepted by the coin tools.
+- HIP-3 perp markets use `<dex>:<coin>`, for example `xyz:AAPL`. Pass the DEX name in `dex` on `get_all_mids`, `get_perp_market_summary`, `get_account_summary`, `get_open_orders` and `get_top_funding_rates`. When `dex` is set, a bare ticker such as `AAPL` also matches `xyz:AAPL` in the `coins` filters.
+- Letter case is ignored, so `btc` and `kpepe` resolve to `BTC` and `kPEPE`.
+- An unknown coin returns an error that names the coin and lists the accepted formats. In the `coins` filters, coins that did not match are listed in `unmatchedCoins` with a `hint`. An unknown `dex` returns an error listing the known HIP-3 DEX names.
+
+Timestamps (`time`, `t`, `T`) are Unix milliseconds. Prices and sizes from Hyperliquid are decimal strings; the analysis tools return rounded numbers.
+
+The examples below were captured from public read-only Hyperliquid mainnet endpoints on 27 December 2026 at about 12:54 UK. Values change with the market, and long arrays are shortened with `"..."`.
+
+### `get_all_mids`
+
+**Output**: `network`, `mids` (coin to mid price). Without `coins`, also `count`. The unfiltered response includes perpetual coins, spot entries (`@<index>` and `PURR/USDC`) and outcome entries (`#<id>`).
+
+Example call: `{ "coins": ["BTC", "ETH", "SOL", "HYPE"] }`
+
+```json
+{
+  "network": "mainnet",
+  "mids": {
+    "BTC": "49832.5",
+    "ETH": "1592.95",
+    "HYPE": "69.0975",
+    "SOL": "60.4355"
+  }
+}
+```
+
+### `get_order_book`
+
+**Output**: `network`, `coin` (the canonical name, so `HYPE/USDC` returns `@107`), `time`, `bids` and `asks`. Each level has `px` (price), `sz` (total size in coin units) and `n` (number of orders). Best level first, up to 20 levels per side. `nSigFigs` aggregates prices into coarser buckets.
+
+Example call: `{ "coin": "ETH", "depth": 2 }`
+
+```json
+{
+  "network": "mainnet",
+  "coin": "ETH",
+  "time": 1798376019402,
+  "bids": [
+    { "px": "1592.9", "sz": "271.9291", "n": 38 },
+    { "px": "1592.8", "sz": "93.5528", "n": 14 }
+  ],
+  "asks": [
+    { "px": "1593.0", "sz": "74.824", "n": 8 },
+    { "px": "1593.1", "sz": "281.7504", "n": 19 }
+  ]
+}
+```
+
+### `get_perp_market_summary`
+
+**Output**: `network`, `count` and `markets[]`, sorted by 24h notional volume. Each market has `coin`, `maxLeverage`, `szDecimals` (size decimals), `markPx`, `oraclePx`, `midPx`, `funding` (current hourly funding rate as a fraction), `openInterest` (in coin units) and `dayNtlVlm` (24h notional volume in USD). With `coins`, `limit` is ignored and every matching market is returned.
+
+Example call: `{ "coins": ["BTC", "HYPE"] }`
+
+```json
+{
+  "network": "mainnet",
+  "count": 2,
+  "markets": [
+    {
+      "coin": "BTC",
+      "maxLeverage": 40,
+      "szDecimals": 5,
+      "markPx": "49833.0",
+      "oraclePx": "49855.0",
+      "midPx": "49832.5",
+      "funding": "0.000009658",
+      "openInterest": "50722.83448",
+      "dayNtlVlm": "1411833274.9190692902"
+    },
+    {
+      "coin": "HYPE",
+      "maxLeverage": 10,
+      "szDecimals": 2,
+      "markPx": "69.098",
+      "oraclePx": "69.0559",
+      "midPx": "69.0975",
+      "funding": "0.0000125",
+      "openInterest": "19043497.8400000073",
+      "dayNtlVlm": "82432844.030920282"
+    }
+  ]
+}
+```
+
+### `get_funding_history`
+
+**Output**: `network`, `coin`, `count` and `history[]` of hourly entries with `coin`, `fundingRate` (hourly rate as a fraction), `premium` and `time`, oldest first. Perpetual markets only; a spot pair returns an error.
+
+Example call: `{ "coin": "BTC", "hours": 3 }`
+
+```json
+{
+  "network": "mainnet",
+  "coin": "BTC",
+  "count": 3,
+  "history": [
+    { "coin": "BTC", "fundingRate": "0.0000125", "premium": "-0.0003360193", "time": 1798365600037 },
+    { "coin": "BTC", "fundingRate": "0.0000125", "premium": "-0.0003806106", "time": 1798369200022 },
+    { "coin": "BTC", "fundingRate": "0.0000125", "premium": "-0.0003585561", "time": 1798372800082 }
+  ]
+}
+```
+
+### `get_predicted_fundings`
+
+**Output**: `network`, `count` and `predicted`, a list of `[coin, venues]` tuples. Each venue is a `[venue, quote]` tuple, where `quote` has `fundingRate`, `nextFundingTime` and `fundingIntervalHours`, or is `null` when that venue has no predicted rate. Venue names include `HlPerp`, `BinPerp` and `BybitPerp`. Without `coins`, the first 25 entries are returned.
+
+Example call: `{ "coins": ["BTC"] }`
+
+```json
+{
+  "network": "mainnet",
+  "count": 1,
+  "predicted": [
+    [
+      "BTC",
+      [
+        ["BinPerp", { "fundingRate": "0.00000174", "nextFundingTime": 1798387200000, "fundingIntervalHours": 8 }],
+        ["HlPerp", { "fundingRate": "0.000009661", "nextFundingTime": 1798372800000, "fundingIntervalHours": 1 }],
+        ["BybitPerp", { "fundingRate": "0.00001524", "nextFundingTime": 1798387200000, "fundingIntervalHours": 8 }]
+      ]
+    ]
+  ]
+}
+```
+
+### `get_candles`
+
+**Output**: `network`, `coin`, `interval`, `count` and `candles[]`, oldest first. Each candle has `t` (open time), `T` (close time), `s` (coin), `i` (interval), `o`, `h`, `l`, `c` (open, high, low, close), `v` (volume in coin units) and `n` (number of trades). The last candle is the one still open. Hyperliquid keeps roughly the latest 5000 candles per interval.
+
+Example call: `{ "coin": "BTC", "interval": "1h", "hours": 3 }`
+
+```json
+{
+  "network": "mainnet",
+  "coin": "BTC",
+  "interval": "1h",
+  "count": 4,
+  "candles": [
+    { "t": 1798362000000, "T": 1798365599999, "s": "BTC", "i": "1h", "o": "49752.0", "c": "49652.0", "h": "49915.0", "l": "49652.0", "v": "1127.34081", "n": 11251 },
+    { "t": 1798365600000, "T": 1798369199999, "s": "BTC", "i": "1h", "o": "49653.0", "c": "49775.0", "h": "49850.0", "l": "49562.0", "v": "742.82248", "n": 9013 },
+    "..."
+  ]
+}
+```
+
+### `get_recent_trades`
+
+**Output**: `network`, `coin`, `count` and `trades[]`, newest first. Each trade has `coin`, `side` (`B` for a buy by the taker, `A` for a sell by the taker), `px`, `sz`, `time`, `hash`, `tid` and `users` (buyer and seller addresses).
+
+Example call: `{ "coin": "BTC", "limit": 2 }`
+
+```json
+{
+  "network": "mainnet",
+  "coin": "BTC",
+  "count": 2,
+  "trades": [
+    {
+      "coin": "BTC",
+      "side": "B",
+      "px": "49833.0",
+      "sz": "0.00024",
+      "time": 1798376021379,
+      "hash": "0xda775a9b6b6e29fedbf1044be269c601a0007281066148d07e4005ee2a6203e9",
+      "tid": 303335081281766,
+      "users": [
+        "0xe4d8d3da627aac2d752f61bf282c9750a43144ac",
+        "0xa2b02d3c81fa827393c53fe12e25c0d5a4721b88"
+      ]
+    },
+    "..."
+  ]
+}
+```
+
+### `get_account_summary`
+
+**Output**: `network`, `user`, `perpSummary` and `spotBalances`. `perpSummary` has `marginSummary` and `crossMarginSummary` (each with `accountValue`, `totalNtlPos`, `totalRawUsd` and `totalMarginUsed`), `crossMaintenanceMarginUsed`, `withdrawable`, `time` and `assetPositions[]`. Each position has `coin`, `szi` (signed size, negative for short), `leverage`, `entryPx`, `positionValue`, `unrealizedPnl`, `returnOnEquity`, `liquidationPx`, `marginUsed`, `maxLeverage` and `cumFunding`. `spotBalances.balances[]` has `coin`, `token`, `total`, `hold` and `entryNtl`. Only the public address is needed.
+
+Example call: `{ "user": "0xe92cdf7b804a836a71219cda2b00274d57ac030f" }` (shortened)
+
+```json
+{
+  "network": "mainnet",
+  "user": "0xe92cdf7b804a836a71219cda2b00274d57ac030f",
+  "perpSummary": {
+    "marginSummary": {
+      "accountValue": "42124.856823",
+      "totalNtlPos": "20366.55257",
+      "totalRawUsd": "62491.409393",
+      "totalMarginUsed": "1603.152869"
+    },
+    "withdrawable": "38852.916566",
+    "assetPositions": [
+      {
+        "type": "oneWay",
+        "position": {
+          "coin": "BTC",
+          "szi": "-0.23478",
+          "leverage": { "type": "cross", "value": 10 },
+          "entryPx": "49829.1",
+          "positionValue": "11696.50482",
+          "unrealizedPnl": "2.387699",
+          "liquidationPx": "225682.0861473678",
+          "marginUsed": "1169.650482"
+        }
+      },
+      "..."
+    ],
+    "time": 1798376080108
+  },
+  "spotBalances": {
+    "balances": [
+      { "coin": "USDC", "token": 0, "total": "0.00653", "hold": "0.0", "entryNtl": "0.0" }
+    ]
+  }
+}
+```
+
+### `get_open_orders`
+
+**Output**: `network`, `user`, `count` and `orders[]`. Each order has `coin`, `side` (`B` bid, `A` ask), `limitPx`, `sz` (remaining size), `origSz`, `oid`, `timestamp` and optionally `cloid`.
+
+Example call: `{ "user": "0xe92cdf7b804a836a71219cda2b00274d57ac030f" }`
+
+```json
+{
+  "network": "mainnet",
+  "user": "0xe92cdf7b804a836a71219cda2b00274d57ac030f",
+  "count": 7,
+  "orders": [
+    {
+      "coin": "BTC",
+      "side": "A",
+      "limitPx": "49819.0",
+      "sz": "0.16",
+      "oid": 643792316300,
+      "timestamp": 1798376076087,
+      "origSz": "0.16",
+      "cloid": "0x00000000000000000006639d0f2d0d50"
+    },
+    "..."
+  ]
+}
+```
+
+### `get_user_fills`
+
+**Output**: `network`, `user`, `count` and `fills[]`, newest first. Each fill has `coin`, `px`, `sz`, `side` (`B` buy, `A` sell), `time`, `startPosition`, `dir` (for example `Open Long` or `Close Short`), `closedPnl`, `hash`, `oid`, `crossed` (true when the fill took liquidity), `fee`, `feeToken`, `tid` and `twapId`.
+
+Example call: `{ "user": "0xe92cdf7b804a836a71219cda2b00274d57ac030f", "limit": 2 }`
+
+```json
+{
+  "network": "mainnet",
+  "user": "0xe92cdf7b804a836a71219cda2b00274d57ac030f",
+  "count": 2,
+  "fills": [
+    {
+      "coin": "ETH",
+      "px": "1592.9",
+      "sz": "0.2223",
+      "side": "B",
+      "time": 1798376072714,
+      "startPosition": "-5.6666",
+      "dir": "Close Short",
+      "closedPnl": "0.04446",
+      "hash": "0x61fa9c8e035b72ee6374044be26c640201e100739e5e91c005c347e0c25f4cd9",
+      "oid": 643792068449,
+      "crossed": false,
+      "fee": "-0.007082",
+      "tid": 158157195417409,
+      "cloid": "0x00000000000000000006639d0b65617a",
+      "feeToken": "USDC",
+      "twapId": null
+    },
+    "..."
+  ]
+}
+```
+
 ## Market analysis tools (v1.1.0)
 
 Version 1.1.0 adds three read-only analysis tools built on the same live Hyperliquid data from [`@siebly/hyperliquid-api`](https://github.com/sieblyio/hyperliquid-api).
@@ -177,103 +465,104 @@ Version 1.1.0 adds three read-only analysis tools built on the same live Hyperli
 
 Walks the live L2 order book (asks for a buy, bids for a sell) for a size in coin units or a USD notional, and reports the volume weighted average fill price. `estimatedSlippageBps` compares the VWAP with the mid price, and `priceImpactBps` compares it with the best price on the side being taken. Fees use Hyperliquid base tier perpetual rates (taker 0.045%, maker 0.015%). When an order is larger than the visible 20 levels, `fullyFilled` is `false` and the unfilled remainder is reported.
 
-Example: buy `250000` USD of `BTC`.
+**Output**: `network`, `time`, `coin`, `side`, `requestedSize`, `requestedNotionalUsd`, `filledSize`, `filledNotionalUsd`, `fullyFilled`, `unfilledSize`, `unfilledNotionalUsd`, `bestBid`, `bestAsk`, `midPrice`, `spreadBps`, `vwapFillPrice`, `worstFillPrice`, `estimatedSlippageBps`, `priceImpactBps`, `levelsWalked`, `fills[]` (`px`, `size`, `notionalUsd` per level), `estimatedTakerFeeUsd`, `estimatedMakerFeeUsd`, `feeBasis`, `visibleDepthSize`, `visibleDepthNotionalUsd` and `note`. Provide exactly one of `size` or `notionalUsd`; otherwise the call returns `Invalid input: Provide exactly one of size or notionalUsd`.
+
+Example call: `{ "coin": "BTC", "side": "buy", "notionalUsd": 250000 }`
 
 ```json
 {
   "network": "mainnet",
-  "time": 1797859105542,
+  "time": 1798376081380,
   "coin": "BTC",
   "side": "buy",
   "requestedSize": null,
   "requestedNotionalUsd": 250000,
-  "filledSize": 5.5508366,
+  "filledSize": 5.01816576,
   "filledNotionalUsd": 250000,
   "fullyFilled": true,
   "unfilledSize": null,
   "unfilledNotionalUsd": 0,
-  "bestBid": 45032,
-  "bestAsk": 45033,
-  "midPrice": 45032.5,
-  "spreadBps": 0.222,
-  "vwapFillPrice": 45038.25606828,
-  "worstFillPrice": 45040,
-  "estimatedSlippageBps": 1.278,
-  "priceImpactBps": 1.167,
-  "levelsWalked": 8,
+  "bestBid": 49818,
+  "bestAsk": 49819,
+  "midPrice": 49818.5,
+  "spreadBps": 0.201,
+  "vwapFillPrice": 49819,
+  "worstFillPrice": 49819,
+  "estimatedSlippageBps": 0.1,
+  "priceImpactBps": 0,
+  "levelsWalked": 1,
   "fills": [
     {
-      "px": 45033,
-      "size": 0.15962,
-      "notionalUsd": 7188.17
-    },
-    {
-      "px": 45034,
-      "size": 0.19985,
-      "notionalUsd": 9000.04
-    },
-    {
-      "px": 45035,
-      "size": 0.558,
-      "notionalUsd": 25129.53
-    },
-    "..."
+      "px": 49819,
+      "size": 5.01816576,
+      "notionalUsd": 250000
+    }
   ],
   "estimatedTakerFeeUsd": 112.5,
   "estimatedMakerFeeUsd": 37.5,
   "feeBasis": "Hyperliquid base tier perpetual fees: taker 0.045%, maker 0.015%",
-  "visibleDepthSize": 6.92782,
-  "visibleDepthNotionalUsd": 312019.33,
+  "visibleDepthSize": 30.67693,
+  "visibleDepthNotionalUsd": 1528293.98,
   "note": "Hyperliquid L2 snapshots return up to 20 levels per side, so very large orders may exceed visible depth."
 }
 ```
 
-Example: sell `500` `ETH`.
+Example call: `{ "coin": "ETH", "side": "sell", "size": 500 }`
 
 ```json
 {
   "network": "mainnet",
-  "time": 1797859106079,
+  "time": 1798376207239,
   "coin": "ETH",
   "side": "sell",
   "requestedSize": 500,
   "requestedNotionalUsd": null,
   "filledSize": 500,
-  "filledNotionalUsd": 742063.01,
+  "filledNotionalUsd": 795936.54,
   "fullyFilled": true,
   "unfilledSize": 0,
   "unfilledNotionalUsd": null,
-  "bestBid": 1484.3,
-  "bestAsk": 1484.4,
-  "midPrice": 1484.35,
-  "spreadBps": 0.674,
-  "vwapFillPrice": 1484.1260275,
-  "worstFillPrice": 1484.1,
-  "estimatedSlippageBps": 1.509,
-  "priceImpactBps": 1.172,
-  "levelsWalked": 3,
+  "bestBid": 1592,
+  "bestAsk": 1592.1,
+  "midPrice": 1592.05,
+  "spreadBps": 0.628,
+  "vwapFillPrice": 1591.87307062,
+  "worstFillPrice": 1591.6,
+  "estimatedSlippageBps": 1.111,
+  "priceImpactBps": 0.797,
+  "levelsWalked": 5,
   "fills": [
     {
-      "px": 1484.3,
-      "size": 45.6381,
-      "notionalUsd": 67740.63
+      "px": 1592,
+      "size": 185.6145,
+      "notionalUsd": 295498.28
     },
     {
-      "px": 1484.2,
-      "size": 38.8613,
-      "notionalUsd": 57677.94
+      "px": 1591.9,
+      "size": 100.2397,
+      "notionalUsd": 159571.58
     },
     {
-      "px": 1484.1,
-      "size": 415.5006,
-      "notionalUsd": 616644.44
+      "px": 1591.8,
+      "size": 127.6527,
+      "notionalUsd": 203197.57
+    },
+    {
+      "px": 1591.7,
+      "size": 66.8706,
+      "notionalUsd": 106437.93
+    },
+    {
+      "px": 1591.6,
+      "size": 19.6225,
+      "notionalUsd": 31231.17
     }
   ],
-  "estimatedTakerFeeUsd": 333.9284,
-  "estimatedMakerFeeUsd": 111.3095,
+  "estimatedTakerFeeUsd": 358.1714,
+  "estimatedMakerFeeUsd": 119.3905,
   "feeBasis": "Hyperliquid base tier perpetual fees: taker 0.045%, maker 0.015%",
-  "visibleDepthSize": 863.5602,
-  "visibleDepthNotionalUsd": 1281622.71,
+  "visibleDepthSize": 618.3362,
+  "visibleDepthNotionalUsd": 984280.43,
   "note": "Hyperliquid L2 snapshots return up to 20 levels per side, so very large orders may exceed visible depth."
 }
 ```
@@ -282,54 +571,44 @@ Example: sell `500` `ETH`.
 
 Screens live perpetual asset contexts and ranks markets by current hourly funding. Positive rates mean shorts receive funding, and negative rates mean longs receive funding. Annualised rates are the hourly rate multiplied by 24 x 365. Use `minDayNotionalVolumeUsd` or `minOpenInterestUsd` to focus on liquid markets, and `dex` for a HIP-3 perp DEX.
 
-Example: top `5` markets with at least `1000000` USD of 24h volume (first three rows of each list shown).
+**Output**: `network`, `dex`, `filters`, `annualisation`, `marketsScreened` (markets left after the filters, delisted markets excluded), `highestPositive[]` and `mostNegative[]`. Each row has `coin`, `fundingRateHourly`, `fundingRateHourlyPct`, `fundingRateAnnualisedPct`, `markPx`, `openInterest`, `openInterestUsd`, `dayNotionalVolumeUsd`, `premium` and `carrySide`.
+
+Example call: `{ "limit": 2, "minDayNotionalVolumeUsd": 1000000 }`
 
 ```json
 {
   "network": "mainnet",
   "dex": null,
   "filters": {
-    "limit": 5,
+    "limit": 2,
     "minDayNotionalVolumeUsd": 1000000,
     "minOpenInterestUsd": 0
   },
   "annualisation": "hourly rate x 24 x 365",
-  "marketsScreened": 54,
+  "marketsScreened": 37,
   "highestPositive": [
     {
       "coin": "USELESS",
-      "fundingRateHourly": 0.0001218766,
-      "fundingRateHourlyPct": 0.012188,
-      "fundingRateAnnualisedPct": 106.764,
-      "markPx": 0.11952,
-      "openInterest": 43976364,
-      "openInterestUsd": 5256055.03,
-      "dayNotionalVolumeUsd": 3595748.57,
-      "premium": 0.0005782284,
-      "carrySide": "short receives funding"
-    },
-    {
-      "coin": "BTC",
-      "fundingRateHourly": 1.25e-05,
-      "fundingRateHourlyPct": 0.00125,
-      "fundingRateAnnualisedPct": 10.95,
-      "markPx": 45031,
-      "openInterest": 45188.26076,
-      "openInterestUsd": 2034872570.28,
-      "dayNotionalVolumeUsd": 3007625992.18,
-      "premium": -0.0003551688,
+      "fundingRateHourly": 0.0000297636,
+      "fundingRateHourlyPct": 0.002976,
+      "fundingRateAnnualisedPct": 26.073,
+      "markPx": 0.12628,
+      "openInterest": 53375202,
+      "openInterestUsd": 6740220.51,
+      "dayNotionalVolumeUsd": 1449774.64,
+      "premium": 0.0004122404,
       "carrySide": "short receives funding"
     },
     {
       "coin": "BNB",
-      "fundingRateHourly": 1.25e-05,
+      "fundingRateHourly": 0.0000125,
       "fundingRateHourlyPct": 0.00125,
       "fundingRateAnnualisedPct": 10.95,
-      "markPx": 438.69,
-      "openInterest": 43362.338,
-      "openInterestUsd": 19022624.06,
-      "dayNotionalVolumeUsd": 4369392.86,
-      "premium": -0.0004374393,
+      "markPx": 469.34,
+      "openInterest": 43860.406,
+      "openInterestUsd": 20585442.95,
+      "dayNotionalVolumeUsd": 1710216.55,
+      "premium": -0.0003386589,
       "carrySide": "short receives funding"
     }
   ],
@@ -339,35 +618,23 @@ Example: top `5` markets with at least `1000000` USD of 24h volume (first three 
       "fundingRateHourly": -0.005,
       "fundingRateHourlyPct": -0.5,
       "fundingRateAnnualisedPct": -4380,
-      "markPx": 0.21985,
-      "openInterest": 13376998,
-      "openInterestUsd": 2940933.01,
-      "dayNotionalVolumeUsd": 8826242.28,
-      "premium": -0.0497876065,
+      "markPx": 0.23996,
+      "openInterest": 5907972,
+      "openInterestUsd": 1417676.96,
+      "dayNotionalVolumeUsd": 5762043.38,
+      "premium": -0.0671493947,
       "carrySide": "long receives funding"
     },
     {
-      "coin": "TRUMP",
-      "fundingRateHourly": -0.0001177049,
-      "fundingRateHourlyPct": -0.01177,
-      "fundingRateAnnualisedPct": -103.109,
-      "markPx": 0.73612,
-      "openInterest": 11982755.4,
-      "openInterestUsd": 8820745.91,
-      "dayNotionalVolumeUsd": 2187090.93,
-      "premium": -0.0021016949,
-      "carrySide": "long receives funding"
-    },
-    {
-      "coin": "ZK",
-      "fundingRateHourly": -9.17663e-05,
-      "fundingRateHourlyPct": -0.009177,
-      "fundingRateAnnualisedPct": -80.387,
-      "markPx": 0.006058,
-      "openInterest": 88357942,
-      "openInterestUsd": 535272.41,
-      "dayNotionalVolumeUsd": 1511154.7,
-      "premium": -0.0004942339,
+      "coin": "BIGTIME",
+      "fundingRateHourly": -0.0035174252,
+      "fundingRateHourlyPct": -0.351743,
+      "fundingRateAnnualisedPct": -3081.264,
+      "markPx": 0.005208,
+      "openInterest": 229451722,
+      "openInterestUsd": 1194984.57,
+      "dayNotionalVolumeUsd": 3382194.71,
+      "premium": -0.0303030303,
       "carrySide": "long receives funding"
     }
   ]
@@ -378,56 +645,58 @@ Example: top `5` markets with at least `1000000` USD of 24h volume (first three 
 
 Sums resting bid and ask liquidity across the chosen depth and returns `imbalance = (bidUsd - askUsd) / (bidUsd + askUsd)`, where values above `0.1` are labelled `bid heavy`, below `-0.1` `ask heavy`, and otherwise `balanced`. Pass `bandBps` for a second reading limited to prices within that many basis points of the mid.
 
-Example: `BTC`, `10` levels per side, with a `5` bps band.
+**Output**: `network`, `coin`, `time`, `depth`, `bestBid`, `bestAsk`, `midPrice`, `spread`, `spreadBps`, `bids` and `asks` (each with `levels`, `size`, `notionalUsd` and `orders`), `imbalance`, `bidSharePct`, `pressure` and, when `bandBps` is set, `band` (`bandBps`, `lowerPrice`, `upperPrice`, `bids`, `asks`, `imbalance`).
+
+Example call: `{ "coin": "BTC", "depth": 10, "bandBps": 5 }`
 
 ```json
 {
   "network": "mainnet",
   "coin": "BTC",
-  "time": 1797859107151,
+  "time": 1798376082484,
   "depth": 10,
-  "bestBid": 45032,
-  "bestAsk": 45033,
-  "midPrice": 45032.5,
+  "bestBid": 49818,
+  "bestAsk": 49819,
+  "midPrice": 49818.5,
   "spread": 1,
-  "spreadBps": 0.222,
+  "spreadBps": 0.201,
   "bids": {
     "levels": 10,
-    "size": 21.30437,
-    "notionalUsd": 959295.61,
-    "orders": 107
+    "size": 19.36951,
+    "notionalUsd": 964852.18,
+    "orders": 89
   },
   "asks": {
     "levels": 10,
-    "size": 23.55861,
-    "notionalUsd": 1061049.85,
-    "orders": 77
+    "size": 45.44703,
+    "notionalUsd": 2264231.41,
+    "orders": 119
   },
-  "imbalance": -0.0504,
-  "bidSharePct": 47.48,
-  "pressure": "balanced",
+  "imbalance": -0.4024,
+  "bidSharePct": 29.88,
+  "pressure": "ask heavy",
   "band": {
     "bandBps": 5,
-    "lowerPrice": 45009.98375,
-    "upperPrice": 45055.01625,
+    "lowerPrice": 49793.59075,
+    "upperPrice": 49843.40925,
     "bids": {
       "levels": 20,
-      "size": 55.37909,
-      "notionalUsd": 2493254.88,
-      "orders": 239
+      "size": 64.54524,
+      "notionalUsd": 3214767.26,
+      "orders": 194
     },
     "asks": {
       "levels": 20,
-      "size": 66.16338,
-      "notionalUsd": 2980298.6,
-      "orders": 194
+      "size": 87.12472,
+      "notionalUsd": 4341179.38,
+      "orders": 210
     },
-    "imbalance": -0.089
+    "imbalance": -0.1491
   }
 }
 ```
 
-Example output above comes from live Hyperliquid mainnet snapshots and changes with the market.
+The example output above was captured from live Hyperliquid mainnet snapshots on 27 December 2026 at about 12:54 UK and changes with the market.
 
 ## Example prompts
 
@@ -437,7 +706,7 @@ Once connected in Claude Desktop, Cursor, or VS Code, try prompts like:
 2. "Fetch the top 10 bid and ask levels on the Hyperliquid ETH order book and calculate the spread in basis points." (`get_order_book`)
 3. "Compare Hyperliquid predicted funding rates for BTC, ETH, SOL, and HYPE against other venues." (`get_predicted_fundings`)
 4. "Pull the last 48 hours of hourly BTC funding history and 4h candles on Hyperliquid." (`get_funding_history`, `get_candles`)
-5. "Inspect the public perp margin summary and spot balances for `0xdfc24b077bc1425ad1dea75bcb6f8158e10df303`." (`get_account_summary`)
+5. "Inspect the public perp margin summary and spot balances for `0xe92cdf7b804a836a71219cda2b00274d57ac030f`." (`get_account_summary`)
 6. "Estimate the slippage and fees for buying 250,000 USD of BTC on Hyperliquid right now." (`estimate_order_slippage`)
 7. "Which Hyperliquid perpetual markets have the highest positive and most negative funding rates among markets with over 1 million USD daily volume?" (`get_top_funding_rates`)
 8. "Is the Hyperliquid BTC order book bid heavy or ask heavy within 5 bps of the mid?" (`get_order_book_imbalance`)
@@ -470,16 +739,48 @@ npm run smoke
 
 `npm run smoke` runs [`examples/mcp-client-demo.mjs`](./examples/mcp-client-demo.mjs), which spawns `dist/index.js` over real MCP stdio JSON-RPC using `@modelcontextprotocol/sdk/client`, checks that all 13 tools are listed, and exercises live read-only mainnet queries without any API keys.
 
-## Troubleshooting
+## Troubleshooting and FAQ
 
 - **Server fails to start with syntax or ESM errors**: confirm `node -v` is `v20.0.0` or newer.
+- **Client cannot find `npx`**: GUI apps such as Claude Desktop on macOS may not see your shell `PATH`. Use the full path to `npx` (for example `/usr/local/bin/npx`) as `command`, or build locally and set `command` to `node` with the absolute path to `dist/index.js` as the argument.
 - **Invalid JSON-RPC output in an MCP client**: MCP stdio servers reserve `stdout` strictly for JSON-RPC frames. If you fork this repo, log diagnostics only to `stderr` (`console.error`), never `console.log`.
-- **`Expected a 42-character 0x EVM address` error**: `get_account_summary`, `get_open_orders`, and `get_user_fills` validate the `user` parameter as `/^0x[a-fA-F0-9]{40}$/`.
-- **Empty order book or unknown coin**: Hyperliquid perp symbols use the base coin ticker (for example `BTC`, `ETH`, `SOL`, `HYPE`), not `BTCUSDT`.
+- **Server starts but no tools appear**: the server speaks MCP over stdio only. Running it in a terminal shows no output; check the client's MCP logs for startup errors instead.
+- **`Expected a 42-character 0x EVM address`**: `get_account_summary`, `get_open_orders` and `get_user_fills` validate `user` against `/^0x[a-fA-F0-9]{40}$/`. Pass the public account address, not an API wallet address, when you want the main account's positions.
+- **`Unknown Hyperliquid coin "..."`**: use the base ticker for perpetuals (`BTC`, not `BTCUSDT`), `PURR/USDC` or `@<index>` for spot pairs, and `<dex>:<coin>` for HIP-3 markets. See [Coin names](#coin-names).
+- **A `coins` filter returns fewer markets than expected**: coins that did not match are listed in `unmatchedCoins`. On a HIP-3 `dex`, use either the full `xyz:AAPL` name or the bare `AAPL` ticker.
+- **`Unknown HIP-3 perp DEX "..."`**: the error lists the known DEX names. Omit `dex` for the default perpetual markets.
+- **`"..." is a spot pair`**: `get_funding_history` only works for perpetual markets, because spot pairs have no funding.
+- **`Invalid input: Provide exactly one of size or notionalUsd`**: `estimate_order_slippage` needs either `size` (coin units) or `notionalUsd`, not both and not neither.
+- **Fewer order book levels than requested**: Hyperliquid L2 snapshots return at most 20 levels per side. Use `nSigFigs` to aggregate prices and see liquidity further from the mid.
+- **Responses come from testnet unexpectedly**: check whether `--testnet` is in `args` or `HYPERLIQUID_TESTNET=true` is set in `env`. Every response includes `network`.
+
+### FAQ
+
+**Do I need an API key or wallet?** No. All 13 tools read public info endpoints, and account tools only need a public `0x` address.
+
+**Can this server place orders or move funds?** No. It has no signing code and no exchange action calls. `estimate_order_slippage` only walks the public order book.
+
+**Which SDK does it use?** [`@siebly/hyperliquid-api`](https://github.com/sieblyio/hyperliquid-api), the Siebly Hyperliquid API SDK for TypeScript and JavaScript. See the [Hyperliquid API SDK documentation](https://docs.siebly.com/hyperliquid/).
+
+**Is it on the Official MCP Registry?** Yes, as `io.github.harbourlark/hyperliquid-api-mcp`, version 1.1.0, matching the npm package.
+
+**Can I run it in Docker?** Yes. The included `Dockerfile` builds a Node.js image that runs the stdio server.
 
 ## Security
 
-This server is strictly read-only and requires no private keys or API secrets. If you fork or extend it to submit signed exchange actions, always use a dedicated Hyperliquid API/agent wallet with zero withdrawal permissions, grant only the minimum permissions needed for the required capabilities, and enforce strict IP whitelists wherever exchange API keys are used. See [`SECURITY.md`](./SECURITY.md) for details.
+This server is strictly read-only. It uses public Hyperliquid endpoints, needs no private keys or API secrets, and contains no signing or order placement code.
+
+If you fork or extend it with authenticated account or trading tools:
+
+- Start read-only, and keep the read-only tools working before adding anything that signs requests.
+- Test on testnet first (`--testnet` or `HYPERLIQUID_TESTNET=true`), then move to mainnet with small sizes.
+- Use a dedicated Hyperliquid API wallet (agent wallet) approved by your account instead of your main wallet private key. An API wallet can trade for the account but cannot withdraw.
+- Grant only the minimum permissions needed, and never give any key or wallet withdrawal or transfer permission.
+- Apply strict IP whitelists wherever an exchange API key supports them, limited to the machine that runs the server.
+- Keep private keys out of committed files, browser bundles and MCP configs you share. Pass secrets through the client's `env` block or a secret manager.
+- Treat tool output as untrusted market data before passing it to code that signs or submits anything.
+
+See [`SECURITY.md`](./SECURITY.md) for reporting vulnerabilities.
 
 ## Glama listing
 
