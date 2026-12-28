@@ -2,6 +2,16 @@
 
 All notable changes to `hyperliquid-api-mcp` are documented here.
 
+## Unreleased
+
+- Coin arguments and `coins` filters now resolve through the SDK `resolveAsset()` helper, so spot pair names such as `HYPE/USDC` match their `@index` key in `get_all_mids` and letter case variants such as `hype/usdc` and `xyz:nvda` resolve everywhere.
+- `get_all_mids`, `get_perp_market_summary` and `get_top_funding_rates` cover the default perpetual DEX and every HIP-3 DEX when `dex` is omitted; `dex` limits the response to one HIP-3 DEX and accepts any letter case.
+- `get_account_summary` and `get_open_orders` include HIP-3 positions and open orders when `dex` is omitted (`hip3` object and `countByDex`).
+- Delisted perpetuals return a clear delisted error on order book, candle, trade, slippage and imbalance tools instead of empty books.
+- Outcome markets on `get_funding_history` return a clear message instead of HTTP 500. Bare HIP-3 tickers such as `NVDA` name the full HIP-3 markets, and unknown HIP-3 DEX prefixes list the known DEX names.
+- Order book, candle, recent trade, slippage and imbalance responses include `market` (perp, spot, hip3 or outcome).
+- Added `examples/hip3-and-symbols.ts`, `tsconfig.examples.json`, `npm run typecheck:examples` and `npm run example:hip3-and-symbols`, plus offline tests for symbol resolution and error formatting.
+
 ## 1.1.0
 
 - Added `estimate_order_slippage`: walks the live L2 order book for a coin, side, and size or USD notional, and returns VWAP fill price, best bid and ask, spread in bps, slippage versus mid, price impact versus the touch, levels walked, and base tier maker and taker fee estimates.

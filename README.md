@@ -17,7 +17,7 @@ Need cross-exchange market data beyond Hyperliquid? See the companion multi-exch
 
 - **Zero API keys required**: connects to Hyperliquid public mainnet or testnet endpoints through `@siebly/hyperliquid-api` with no wallet private keys or secrets.
 - **13 focused, typed tools**: Zod-validated inputs for mids, L2 books, perp contexts, funding history, cross-venue predicted funding, candles, trades, public `0x` account inspection, order slippage estimates, funding rate screening, and order book imbalance.
-- **HIP-3 `dex` support**: optional `dex` parameter on `get_all_mids`, `get_perp_market_summary`, `get_account_summary`, and `get_open_orders`.
+- **HIP-3 market coverage**: `get_all_mids`, `get_perp_market_summary`, `get_top_funding_rates`, `get_account_summary` and `get_open_orders` include every HIP-3 perp DEX by default, and an optional `dex` limits them to one HIP-3 DEX.
 - **Built-in market analysis**: estimate market order slippage from the live L2 book, screen the highest positive and most negative funding rates, and measure bid versus ask liquidity.
 - **Single-command install**: runs directly via `npx -y hyperliquid-api-mcp` on Node.js 20+ with no build step.
 
@@ -155,28 +155,79 @@ All 13 tools return pretty-printed JSON payloads with `network: "mainnet" | "tes
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
-| `get_all_mids` | `coins?: string[]`, `dex?: string` | Live mid prices across perp and spot markets (optional coin filter or HIP-3 `dex`). |
+| `get_all_mids` | `coins?: string[]`, `dex?: string` | Live mid prices across default perp, spot, outcome and all HIP-3 markets (optional coin filter, or one HIP-3 `dex`). |
 | `get_order_book` | `coin: string`, `depth?: 1..20` (default `10`), `nSigFigs?: 2 | 3 | 4 | 5` | Live L2 order book snapshot with bids, asks, and exchange timestamp. |
-| `get_perp_market_summary` | `coins?: string[]`, `limit?: 1..100` (default `20`), `dex?: string` | Perp metadata and live asset contexts (mark/oracle/mid price, funding, open interest, 24h notional volume), sorted by 24h volume. |
+| `get_perp_market_summary` | `coins?: string[]`, `limit?: 1..100` (default `20`), `dex?: string` | Perp metadata and live asset contexts (mark/oracle/mid price, funding, open interest, 24h notional volume) across the default DEX and all HIP-3 DEXs, sorted by 24h volume. |
 | `get_funding_history` | `coin: string`, `hours?: 1..720` (default `24`) | Historical hourly funding rates for a perpetual market. |
 | `get_predicted_fundings` | `coins?: string[]` | Predicted funding rates across venues (defaults to first 25 entries when unfiltered). |
 | `get_candles` | `coin: string`, `interval: 1m..1M`, `hours?: 1..2160` (default `24`) | OHLCV candle snapshots supporting `1m`, `3m`, `5m`, `15m`, `30m`, `1h`, `2h`, `4h`, `8h`, `12h`, `1d`, `3d`, `1w`, and `1M`. |
 | `get_recent_trades` | `coin: string`, `limit?: 1..100` (default `20`) | Most recent public trades for a coin. |
-| `get_account_summary` | `user: 0x...`, `dex?: string` | Public perp margin summary, open positions, and spot balances for any 42-character `0x` EVM address. |
-| `get_open_orders` | `user: 0x...`, `dex?: string` | Currently open orders for any public `0x` EVM address. |
+| `get_account_summary` | `user: 0x...`, `dex?: string` | Public perp margin summary, open positions on the default DEX and every HIP-3 DEX, and spot balances for any 42-character `0x` EVM address. |
+| `get_open_orders` | `user: 0x...`, `dex?: string` | Currently open orders, including HIP-3 DEX orders, for any public `0x` EVM address. |
 | `get_user_fills` | `user: 0x...`, `limit?: 1..100` (default `25`) | Recent public trade fills for any `0x` EVM address. |
 | `estimate_order_slippage` | `coin: string`, `side: buy \| sell`, `size?: number` or `notionalUsd?: number`, `nSigFigs?: 2 \| 3 \| 4 \| 5` | Walks the live L2 book to estimate VWAP fill price, best bid and ask, spread in bps, slippage versus mid in bps, price impact versus the best price, levels walked, and base tier maker and taker fees. |
-| `get_top_funding_rates` | `limit?: 1..50` (default `10`), `minDayNotionalVolumeUsd?: number`, `minOpenInterestUsd?: number`, `dex?: string` | Highest positive and most negative live hourly and annualised funding rates, with mark price, open interest, and 24h notional volume. |
+| `get_top_funding_rates` | `limit?: 1..50` (default `10`), `minDayNotionalVolumeUsd?: number`, `minOpenInterestUsd?: number`, `dex?: string` | Highest positive and most negative live hourly and annualised funding rates across the default DEX and all HIP-3 DEXs, with mark price, open interest, and 24h notional volume. |
 | `get_order_book_imbalance` | `coin: string`, `depth?: 1..20` (default `10`), `bandBps?: number`, `nSigFigs?: 2 \| 3 \| 4 \| 5` | Resting bid and ask depth in coin units and USD, imbalance ratio from -1 to 1, spread in bps, and optional imbalance within a price band around the mid. |
 
 
 ### Coin names
 
+Every coin argument is resolved with the SDK [`resolveAsset()`](https://docs.siebly.com/hyperliquid/) helper from `@siebly/hyperliquid-api`, which knows perpetual, spot, HIP-3 and outcome markets.
+
 - Perpetual markets use the base ticker, for example `BTC`, `ETH`, `HYPE` or `kPEPE`, not `BTCUSDT`.
-- Spot pairs use `PURR/USDC` or the `@<index>` form, for example `@107` for HYPE/USDC. Spot pair names such as `HYPE/USDC` are also accepted by the coin tools.
-- HIP-3 perp markets use `<dex>:<coin>`, for example `xyz:AAPL`. Pass the DEX name in `dex` on `get_all_mids`, `get_perp_market_summary`, `get_account_summary`, `get_open_orders` and `get_top_funding_rates`. When `dex` is set, a bare ticker such as `AAPL` also matches `xyz:AAPL` in the `coins` filters.
-- Letter case is ignored, so `btc` and `kpepe` resolve to `BTC` and `kPEPE`.
-- An unknown coin returns an error that names the coin and lists the accepted formats. In the `coins` filters, coins that did not match are listed in `unmatchedCoins` with a `hint`. An unknown `dex` returns an error listing the known HIP-3 DEX names.
+- Spot pairs use `PURR/USDC`, the pair name such as `HYPE/USDC`, or the `@<index>` form, for example `@107` for HYPE/USDC. Responses report the canonical name, so `HYPE/USDC` returns `@107`.
+- HIP-3 perp markets use `<dex>:<coin>`, for example `xyz:NVDA`. A bare HIP-3 ticker such as `NVDA` is not a market on its own; the error or `hint` names the full markets that use it (`xyz:NVDA` or `io:NVDA`).
+- Letter case is ignored everywhere, so `btc`, `kpepe`, `hype/usdc` and `XYZ:nvda` resolve to `BTC`, `kPEPE`, `@107` and `xyz:NVDA`.
+- Delisted perpetuals such as `MATIC` return an error saying the market is delisted, instead of an empty order book or an empty candle list.
+- An unknown coin returns an error that names the coin and lists the accepted formats. In the `coins` filters, coins that did not match are listed in `unmatchedCoins` with a `hint`. An unknown `dex`, or an unknown DEX prefix in a coin, returns an error listing the known HIP-3 DEX names. `dex` also accepts upper case, for example `XYZ`.
+
+### HIP-3 markets
+
+HIP-3 builder deployed perpetual DEXs (`xyz`, `io`, `para` and others) list markets such as `xyz:XYZ100`, `xyz:NVDA` and `io:TSLA`. On 28 December 2026 there were 391 active perpetuals: 177 on the default DEX and 214 on HIP-3 DEXs.
+
+- `get_all_mids`, `get_perp_market_summary` and `get_top_funding_rates` cover the default DEX and every HIP-3 DEX when `dex` is omitted. Pass `dex` to limit the response to one HIP-3 DEX.
+- `get_account_summary` and `get_open_orders` include HIP-3 positions and orders when `dex` is omitted. `get_account_summary` adds a `hip3` object with `positionCount`, per-DEX `accounts` and `positions` (each tagged with its `dex`); `perpSummary` stays the default DEX account. `get_open_orders` adds `countByDex`.
+- `get_user_fills` already returns HIP-3 fills, whose `coin` starts with the DEX name.
+- Order books, candles, recent trades, funding history, slippage estimates and book imbalance accept HIP-3 coins directly.
+- `get_predicted_fundings` reports Hyperliquid predicted funding for default DEX perpetuals only, because the underlying endpoint does not list HIP-3 markets.
+
+The order book, candle, recent trade, slippage and imbalance responses include `market` (`perp`, `spot`, `hip3` or `outcome`), and HIP-3 responses include `dex`.
+
+Example: [`examples/hip3-and-symbols.ts`](./examples/hip3-and-symbols.ts) (`npm run example:hip3-and-symbols`, type checked with `npm run typecheck:examples`). Output captured over MCP stdio from public read-only mainnet data on 28 December 2026 at about 00:42 UK:
+
+```text
+Symbol resolution through the SDK resolveAsset() helper
+  get_order_book btc        -> BTC        (perp) best bid 49097.0, best ask 49098.0
+  get_order_book KPEPE      -> kPEPE      (perp) best bid 0.003755, best ask 0.003756
+  get_order_book hype/usdc  -> @107       (spot) best bid 69.28, best ask 69.281
+  get_order_book PURR/USDC  -> PURR/USDC  (spot) best bid 0.075745, best ask 0.075849
+  get_order_book XYZ:nvda   -> xyz:NVDA   (hip3) best bid 142.01, best ask 142.02
+  get_all_mids [HYPE/USDC, xyz:NVDA, io:NVDA, NVDA] -> {"@107":"69.2875","xyz:NVDA":"142.025","io:NVDA":"141.96"}
+    unmatchedCoins ["NVDA"]: Use a perpetual ticker such as BTC, a spot pair such as PURR/USDC, HYPE/USDC or @107, or a HIP-3 coin such as xyz:AAPL. Letter case is ignored. "NVDA" is a HIP-3 ticker; use xyz:NVDA or io:NVDA.
+
+HIP-3 coverage across tools (no dex argument)
+  get_perp_market_summary top 10 of 391 active perpetuals by 24h volume:
+    BTC          dex=default  24h volume $2,190,091,904
+    ETH          dex=default  24h volume $530,964,152
+    ZEC          dex=default  24h volume $191,550,692
+    HYPE         dex=default  24h volume $133,086,436
+    xyz:XYZ100   dex=xyz      24h volume $130,044,785
+    SOL          dex=default  24h volume $102,710,316
+    xyz:SP500    dex=xyz      24h volume $81,170,996
+    xyz:ANT      dex=xyz      24h volume $45,753,003
+    xyz:NVDA     dex=xyz      24h volume $45,003,609
+    PUMP         dex=default  24h volume $38,829,668
+  get_top_funding_rates screened 95 markets with at least $1m 24h volume; highest positive: io:KRAK 273.586% annualised, xyz:SOXS 190.146% annualised, xyz:USAR 153.968% annualised
+  get_account_summary 0x46921f6961bdb411b756c9712f6bdb58fbd9164f: 0 default DEX positions, 22 HIP-3 positions (xyz: 22)
+  get_open_orders: 90 open orders {"default":0,"xyz":90}
+
+Readable errors
+  get_order_book {"coin":"NVDA"} -> error: Hyperliquid request failed: "NVDA" is a HIP-3 ticker. Use the full HIP-3 name: xyz:NVDA or io:NVDA.
+  get_order_book {"coin":"MATIC"} -> error: Hyperliquid request failed: "MATIC" is a delisted Hyperliquid perpetual market, so it has no live order book, trades or candles.
+  get_order_book {"coin":"NOPE"} -> error: Hyperliquid request failed: Unknown Hyperliquid coin "NOPE". Use a perpetual ticker such as BTC, a spot pair such as PURR/USDC, HYPE/USDC or @107, or a HIP-3 coin such as xyz:AAPL. Letter case is ignored.
+  get_funding_history {"coin":"HYPE/USDC"} -> error: Hyperliquid request failed: "HYPE/USDC" is a spot pair (@107). Funding history is only available for perpetual markets.
+  get_perp_market_summary {"dex":"nope"} -> error: Hyperliquid request failed: Unknown HIP-3 perp DEX "nope". Known DEX names: xyz, flx, vntl, hyna, km, abcd, cash, para, mkts, io. Omit dex to cover the default perpetual markets and every HIP-3 DEX.
+```
 
 Timestamps (`time`, `t`, `T`) are Unix milliseconds. Prices and sizes from Hyperliquid are decimal strings; the analysis tools return rounded numbers.
 
@@ -184,7 +235,7 @@ The examples below were captured from public read-only Hyperliquid mainnet endpo
 
 ### `get_all_mids`
 
-**Output**: `network`, `mids` (coin to mid price). Without `coins`, also `count`. The unfiltered response includes perpetual coins, spot entries (`@<index>` and `PURR/USDC`) and outcome entries (`#<id>`).
+**Output**: `network`, `mids` (coin to mid price). Without `coins`, also `count`. Without `dex`, the unfiltered response includes default perpetual coins, spot entries (`@<index>` and `PURR/USDC`), outcome entries (`#<id>`) and every HIP-3 market (`<dex>:<coin>`), and lists `hip3Dexes`.
 
 Example call: `{ "coins": ["BTC", "ETH", "SOL", "HYPE"] }`
 
@@ -224,7 +275,7 @@ Example call: `{ "coin": "ETH", "depth": 2 }`
 
 ### `get_perp_market_summary`
 
-**Output**: `network`, `count` and `markets[]`, sorted by 24h notional volume. Each market has `coin`, `maxLeverage`, `szDecimals` (size decimals), `markPx`, `oraclePx`, `midPx`, `funding` (current hourly funding rate as a fraction), `openInterest` (in coin units) and `dayNtlVlm` (24h notional volume in USD). With `coins`, `limit` is ignored and every matching market is returned.
+**Output**: `network`, `dex`, `dexes` (the DEXs covered), `count`, `marketsAvailable` (active markets across those DEXs) and `markets[]`, sorted by 24h notional volume. Each market also has `dex` (`null` for the default DEX). Delisted markets are left out of the ranked list, but a delisted coin named in `coins` is returned with `isDelisted: true`. Each market has `coin`, `maxLeverage`, `szDecimals` (size decimals), `markPx`, `oraclePx`, `midPx`, `funding` (current hourly funding rate as a fraction), `openInterest` (in coin units) and `dayNtlVlm` (24h notional volume in USD). With `coins`, `limit` is ignored and every matching market is returned.
 
 Example call: `{ "coins": ["BTC", "HYPE"] }`
 
@@ -353,7 +404,7 @@ Example call: `{ "coin": "BTC", "limit": 2 }`
 
 ### `get_account_summary`
 
-**Output**: `network`, `user`, `perpSummary` and `spotBalances`. `perpSummary` has `marginSummary` and `crossMarginSummary` (each with `accountValue`, `totalNtlPos`, `totalRawUsd` and `totalMarginUsed`), `crossMaintenanceMarginUsed`, `withdrawable`, `time` and `assetPositions[]`. Each position has `coin`, `szi` (signed size, negative for short), `leverage`, `entryPx`, `positionValue`, `unrealizedPnl`, `returnOnEquity`, `liquidationPx`, `marginUsed`, `maxLeverage` and `cumFunding`. `spotBalances.balances[]` has `coin`, `token`, `total`, `hold` and `entryNtl`. Only the public address is needed.
+**Output**: `network`, `user`, `dex`, `perpSummary`, `hip3` (when `dex` is omitted) and `spotBalances`. `perpSummary` has `marginSummary` and `crossMarginSummary` (each with `accountValue`, `totalNtlPos`, `totalRawUsd` and `totalMarginUsed`), `crossMaintenanceMarginUsed`, `withdrawable`, `time` and `assetPositions[]`. Each position has `coin`, `szi` (signed size, negative for short), `leverage`, `entryPx`, `positionValue`, `unrealizedPnl`, `returnOnEquity`, `liquidationPx`, `marginUsed`, `maxLeverage` and `cumFunding`. `spotBalances.balances[]` has `coin`, `token`, `total`, `hold` and `entryNtl`. Only the public address is needed.
 
 Example call: `{ "user": "0xe92cdf7b804a836a71219cda2b00274d57ac030f" }` (shortened)
 
@@ -397,7 +448,7 @@ Example call: `{ "user": "0xe92cdf7b804a836a71219cda2b00274d57ac030f" }` (shorte
 
 ### `get_open_orders`
 
-**Output**: `network`, `user`, `count` and `orders[]`. Each order has `coin`, `side` (`B` bid, `A` ask), `limitPx`, `sz` (remaining size), `origSz`, `oid`, `timestamp` and optionally `cloid`.
+**Output**: `network`, `user`, `dex`, `count`, `countByDex` (when `dex` is omitted) and `orders[]`. Each order has `coin`, `side` (`B` bid, `A` ask), `limitPx`, `sz` (remaining size), `origSz`, `oid`, `timestamp` and optionally `cloid`.
 
 Example call: `{ "user": "0xe92cdf7b804a836a71219cda2b00274d57ac030f" }`
 
@@ -737,7 +788,7 @@ npm run build
 npm run smoke
 ```
 
-`npm run smoke` runs [`examples/mcp-client-demo.mjs`](./examples/mcp-client-demo.mjs), which spawns `dist/index.js` over real MCP stdio JSON-RPC using `@modelcontextprotocol/sdk/client`, checks that all 13 tools are listed, and exercises live read-only mainnet queries without any API keys.
+`npm run example:hip3-and-symbols` runs the spot and HIP-3 walkthrough in [`examples/hip3-and-symbols.ts`](./examples/hip3-and-symbols.ts). `npm run smoke` runs [`examples/mcp-client-demo.mjs`](./examples/mcp-client-demo.mjs), which spawns `dist/index.js` over real MCP stdio JSON-RPC using `@modelcontextprotocol/sdk/client`, checks that all 13 tools are listed, and exercises live read-only mainnet queries without any API keys.
 
 ## Troubleshooting and FAQ
 
@@ -747,8 +798,10 @@ npm run smoke
 - **Server starts but no tools appear**: the server speaks MCP over stdio only. Running it in a terminal shows no output; check the client's MCP logs for startup errors instead.
 - **`Expected a 42-character 0x EVM address`**: `get_account_summary`, `get_open_orders` and `get_user_fills` validate `user` against `/^0x[a-fA-F0-9]{40}$/`. Pass the public account address, not an API wallet address, when you want the main account's positions.
 - **`Unknown Hyperliquid coin "..."`**: use the base ticker for perpetuals (`BTC`, not `BTCUSDT`), `PURR/USDC` or `@<index>` for spot pairs, and `<dex>:<coin>` for HIP-3 markets. See [Coin names](#coin-names).
-- **A `coins` filter returns fewer markets than expected**: coins that did not match are listed in `unmatchedCoins`. On a HIP-3 `dex`, use either the full `xyz:AAPL` name or the bare `AAPL` ticker.
-- **`Unknown HIP-3 perp DEX "..."`**: the error lists the known DEX names. Omit `dex` for the default perpetual markets.
+- **A `coins` filter returns fewer markets than expected**: coins that did not match are listed in `unmatchedCoins`. On a HIP-3 `dex`, use either the full `xyz:AAPL` name or the bare `AAPL` ticker. Without `dex`, use the full HIP-3 name.
+- **`"NVDA" is a HIP-3 ticker`**: HIP-3 markets need the DEX prefix, for example `xyz:NVDA` or `io:NVDA`.
+- **`"MATIC" is a delisted Hyperliquid perpetual market`**: delisted markets have no live order book, trades or candles. `get_funding_history` still returns their past funding.
+- **`Unknown HIP-3 perp DEX "..."`**: the error lists the known DEX names. Omit `dex` to cover the default perpetual markets and every HIP-3 DEX.
 - **`"..." is a spot pair`**: `get_funding_history` only works for perpetual markets, because spot pairs have no funding.
 - **`Invalid input: Provide exactly one of size or notionalUsd`**: `estimate_order_slippage` needs either `size` (coin units) or `notionalUsd`, not both and not neither.
 - **Fewer order book levels than requested**: Hyperliquid L2 snapshots return at most 20 levels per side. Use `nSigFigs` to aggregate prices and see liquidity further from the mid.

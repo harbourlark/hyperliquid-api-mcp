@@ -125,3 +125,70 @@ test("balanced book is labelled balanced", () => {
   const r = orderBookImbalance({ coin: "X", time: 0, levels: [[{ px: "99", sz: "1" }], [{ px: "101", sz: "1" }]] });
   assert.equal(r.pressure, "balanced");
 });
+
+import { MarketDirectory, delistedMessage, formatError, isEmptyBook } from "./symbols.js";
+import type { RestClient } from "@siebly/hyperliquid-api";
+
+// Offline stand-in for the SDK client: resolveAsset behaves like @siebly/hyperliquid-api 1.2.0.
+const assets: Record<string, { assetId: number; canonicalName: string; kind: "perp" | "spot" | "hip3" | "outcome" }> = {
+  BTC: { assetId: 0, canonicalName: "BTC", kind: "perp" },
+  KPEPE: { assetId: 15, canonicalName: "kPEPE", kind: "perp" },
+  MATIC: { assetId: 3, canonicalName: "MATIC", kind: "perp" },
+  "HYPE/USDC": { assetId: 10107, canonicalName: "@107", kind: "spot" },
+  "@107": { assetId: 10107, canonicalName: "@107", kind: "spot" },
+  "XYZ:NVDA": { assetId: 110002, canonicalName: "xyz:NVDA", kind: "hip3" },
+  "XYZ:URANIUM": { assetId: 110003, canonicalName: "xyz:URANIUM", kind: "hip3" },
+  "#538920": { assetId: 100538920, canonicalName: "#538920", kind: "outcome" }
+};
+const fakeClient = {
+  async resolveAsset(id: string | number) {
+    const hit = assets[String(id).toUpperCase()];
+    if (!hit) throw new Error(`Unknown Hyperliquid asset "${String(id)}". Call refreshAssetMetadata() after a new listing.`);
+    return hit;
+  },
+  async getPerpDexs() {
+    return [null, { name: "xyz" }, { name: "io" }];
+  },
+  async getPerpMetadata(params?: { dex?: string }) {
+    if (params?.dex === "xyz") return { universe: [{ name: "xyz:NVDA" }, { name: "xyz:URANIUM", isDelisted: true }] };
+    if (params?.dex === "io") return { universe: [{ name: "io:NVDA" }] };
+    return { universe: [{ name: "BTC" }, { name: "kPEPE" }, { name: "MATIC", isDelisted: true }] };
+  }
+} as unknown as RestClient;
+
+test("resolveCoin uses resolveAsset for case variants, spot pairs and HIP-3 names", async () => {
+  const dir = new MarketDirectory(fakeClient);
+  assert.deepEqual(await dir.resolveCoin("btc"), { coin: "BTC", kind: "perp", isDelisted: false });
+  assert.deepEqual(await dir.resolveCoin("hype/usdc"), { coin: "@107", kind: "spot", isDelisted: false });
+  assert.deepEqual(await dir.resolveCoin("XYZ:nvda"), { coin: "xyz:NVDA", kind: "hip3", dex: "xyz", isDelisted: false });
+  assert.equal((await dir.resolveCoin("MATIC")).isDelisted, true);
+  assert.equal((await dir.resolveCoin("xyz:URANIUM")).isDelisted, true);
+  assert.equal((await dir.resolveCoin("#538920")).kind, "outcome");
+});
+
+test("unknown coins get readable errors that name HIP-3 markets or DEX names", async () => {
+  const dir = new MarketDirectory(fakeClient);
+  await assert.rejects(dir.resolveCoin("NVDA"), /"NVDA" is a HIP-3 ticker\. Use the full HIP-3 name: xyz:NVDA or io:NVDA\./);
+  await assert.rejects(dir.resolveCoin("zzz:NVDA"), /Unknown HIP-3 perp DEX "zzz" in coin "zzz:NVDA"\. Known DEX names: xyz, io\./);
+  await assert.rejects(dir.resolveCoin("NOPE"), (err: Error) => {
+    assert.match(err.message, /^Unknown Hyperliquid coin "NOPE"\./);
+    assert.doesNotMatch(err.message, /refreshAssetMetadata/);
+    return true;
+  });
+});
+
+test("dex arguments are validated case-insensitively", async () => {
+  const dir = new MarketDirectory(fakeClient);
+  assert.equal(await dir.canonicalDex("XYZ"), "xyz");
+  assert.equal(await dir.canonicalDex(undefined), undefined);
+  await assert.rejects(dir.canonicalDex("nope"), /Unknown HIP-3 perp DEX "nope"\. Known DEX names: xyz, io\./);
+});
+
+test("errors are formatted readably and empty books are detected", () => {
+  assert.equal(formatError(new Error("Unknown Hyperliquid asset \"X\". Call refreshAssetMetadata() after a new listing.")), "Unknown Hyperliquid asset \"X\".");
+  assert.equal(formatError({ message: "plain object failure" }), "plain object failure");
+  assert.equal(formatError({ code: 1 }), "{\"code\":1}");
+  assert.equal(isEmptyBook({ levels: [[], []] }), true);
+  assert.equal(isEmptyBook({ levels: [[{ px: "1" }], []] }), false);
+  assert.match(delistedMessage("MATIC"), /delisted/);
+});

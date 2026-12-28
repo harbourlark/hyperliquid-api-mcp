@@ -2,6 +2,14 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { RestClient, type GetCandlesRequest } from "@siebly/hyperliquid-api";
+import {
+  COIN_HINT,
+  MarketDirectory,
+  delistedMessage,
+  formatError,
+  isEmptyBook,
+  type ResolvedCoin
+} from "./symbols.js";
 import { z } from "zod";
 import { estimateSlippage, rankFundingRates, orderBookImbalance } from "./analytics.js";
 
@@ -24,8 +32,7 @@ function jsonResult(data: unknown) {
   };
 }
 
-const COIN_HINT =
-  "Use a perpetual ticker such as BTC, a spot pair such as PURR/USDC or @107, or a HIP-3 coin such as xyz:AAPL. Letter case is ignored.";
+const directory = new MarketDirectory(client);
 
 function errorResult(error: unknown, prefix = "Hyperliquid request failed") {
   return {
@@ -34,70 +41,108 @@ function errorResult(error: unknown, prefix = "Hyperliquid request failed") {
   };
 }
 
-/** Readable message for any rejection, including non-Error objects that String() renders as "[object Object]". */
-function formatError(error: unknown): string {
-  if (error instanceof Error) {
-    return error.message.replace(/\s*Call refreshAssetMetadata\(\) after a new listing\./, "").trim();
-  }
-  if (typeof error === "string") return error;
-  if (error && typeof error === "object") {
-    const message = (error as Record<string, unknown>).message;
-    if (typeof message === "string" && message) return message;
-    try {
-      return JSON.stringify(error) ?? "Unknown error";
-    } catch {
-      return "Unknown error";
-    }
-  }
-  return String(error);
+/** Resolves a coin through the SDK resolveAsset() helper and rejects delisted perpetuals with a readable message. */
+async function resolveLiveCoin(coin: string): Promise<ResolvedCoin> {
+  const resolved = await directory.resolveCoin(coin);
+  if (resolved.isDelisted) throw new Error(delistedMessage(resolved.coin));
+  return resolved;
 }
 
-function isUnknownCoinError(error: unknown): boolean {
-  return error instanceof Error && error.message.startsWith("Unknown Hyperliquid asset");
+interface FilterMatch {
+  /** Response keys that matched. */
+  keys: Set<string>;
+  unmatched: string[];
+  notes: string[];
 }
 
 /**
- * Resolves a coin to the name Hyperliquid expects in requests: spot pairs such as
- * HYPE/USDC become @107, and lower-case input such as btc is retried as BTC.
+ * Resolves coins filters through resolveAsset(), so spot pair names such as
+ * HYPE/USDC match their @index key. With a HIP-3 dex, a bare ticker such as AAPL
+ * matches dex:AAPL. Without a dex, a bare HIP-3 ticker is reported with the full names.
  */
-async function resolveCoin(coin: string): Promise<string> {
-  try {
-    return await client.nameToCoin(coin);
-  } catch (err) {
-    const upper = coin.toUpperCase();
-    if (isUnknownCoinError(err) && upper !== coin) {
-      try {
-        return await client.nameToCoin(upper);
-      } catch {
-        // fall through to the unknown coin message
+async function matchCoinFilter(requested: string[], keys: string[], dex?: string): Promise<FilterMatch> {
+  const keySet = new Set(keys);
+  const upperKeys = new Map(keys.map(k => [k.toUpperCase(), k]));
+  const matched = new Set<string>();
+  const unmatched: string[] = [];
+  const notes: string[] = [];
+  for (const raw of requested) {
+    const wanted = raw.trim();
+    let resolved: ResolvedCoin | undefined;
+    try {
+      resolved = await directory.resolveCoin(wanted);
+    } catch {
+      resolved = undefined;
+    }
+    if (resolved && keySet.has(resolved.coin)) {
+      matched.add(resolved.coin);
+      continue;
+    }
+    const direct = upperKeys.get(wanted.toUpperCase());
+    if (direct) {
+      matched.add(direct);
+      continue;
+    }
+    if (dex) {
+      const prefixed = upperKeys.get(`${dex}:${wanted}`.toUpperCase());
+      if (prefixed) {
+        matched.add(prefixed);
+        continue;
       }
     }
-    if (isUnknownCoinError(err)) {
-      throw new Error(`Unknown Hyperliquid coin "${coin}". ${COIN_HINT}`);
+    unmatched.push(raw);
+    if (!resolved && !dex && !wanted.includes(":")) {
+      const hip3 = await directory.hip3MarketsForTicker(wanted);
+      if (hip3.length > 0) notes.push(`"${raw}" is a HIP-3 ticker; use ${hip3.join(" or ")}.`);
     }
-    throw err;
   }
+  return { keys: matched, unmatched, notes };
 }
 
-async function assertKnownDex(dex: string | undefined): Promise<void> {
-  if (!dex) return;
-  const dexes = await client.getPerpDexs();
-  const names = dexes.flatMap(d => (d ? [d.name] : []));
-  if (!names.includes(dex)) {
-    throw new Error(`Unknown HIP-3 perp DEX "${dex}". Known DEX names: ${names.join(", ")}. Omit dex for the default perpetual markets.`);
-  }
+function unmatchedFields(match: FilterMatch): Record<string, unknown> {
+  if (match.unmatched.length === 0) return {};
+  return {
+    unmatchedCoins: match.unmatched,
+    hint: [COIN_HINT, ...match.notes].join(" ")
+  };
 }
 
-/** Matches a requested coin against a response key, accepting lower case and a bare HIP-3 ticker such as AAPL for xyz:AAPL. */
-function coinMatches(key: string, wanted: string, dex?: string): boolean {
-  const k = key.toUpperCase();
-  const w = wanted.toUpperCase();
-  if (k === w) return true;
-  return Boolean(dex) && k === `${dex!.toUpperCase()}:${w}`;
+interface PerpRow {
+  coin: string;
+  dex: string | null;
+  isDelisted: boolean;
+  maxLeverage: number;
+  szDecimals: number;
+  markPx: string | undefined;
+  oraclePx: string | undefined;
+  midPx: string | null | undefined;
+  funding: string | undefined;
+  openInterest: string | undefined;
+  dayNtlVlm: string | undefined;
+  premium: string | null | undefined;
 }
 
-function unmatchedCoins(requested: string[], keys: string[], dex?: string): string[] {
-  return requested.filter(w => !keys.some(k => coinMatches(k, w, dex)));
+/** Loads perpetual metadata and contexts for one DEX, or for the default DEX plus every HIP-3 DEX. */
+async function loadPerpRows(dex: string | undefined): Promise<{ rows: PerpRow[]; dexes: string[] }> {
+  const dexes = dex ? [dex] : [undefined, ...(await directory.hip3DexNames())] as (string | undefined)[];
+  const loaded = await Promise.all(dexes.map(async d => {
+    const [meta, contexts] = await client.getPerpAssetContexts(d ? { dex: d } : undefined);
+    return meta.universe.map((asset, i): PerpRow => ({
+      coin: asset.name,
+      dex: d ?? null,
+      isDelisted: asset.isDelisted === true,
+      maxLeverage: asset.maxLeverage,
+      szDecimals: asset.szDecimals,
+      markPx: contexts[i]?.markPx,
+      oraclePx: contexts[i]?.oraclePx,
+      midPx: contexts[i]?.midPx,
+      funding: contexts[i]?.funding,
+      openInterest: contexts[i]?.openInterest,
+      dayNtlVlm: contexts[i]?.dayNtlVlm,
+      premium: contexts[i]?.premium
+    }));
+  }));
+  return { rows: loaded.flat(), dexes: dexes.map(d => d ?? "default") };
 }
 
 const READ_ONLY_ANNOTATIONS = {
@@ -114,29 +159,46 @@ const server = new McpServer({
 
 server.tool(
   "get_all_mids",
-  "Get live mid prices for Hyperliquid markets. Pass optional coins to filter the response.",
+  "Get live mid prices for Hyperliquid markets. Without dex, the response covers the default perpetual markets, spot pairs, outcome markets and every HIP-3 perp DEX. Pass optional coins to filter the response; spot pair names such as HYPE/USDC and HIP-3 names such as xyz:NVDA are resolved.",
   {
-    coins: z.array(z.string().min(1)).optional().describe("Optional list of coin symbols, e.g. ['BTC', 'ETH', 'SOL', 'HYPE']"),
-    dex: z.string().optional().describe("Optional HIP-3 perp DEX name; omit for the default perp and spot markets")
+    coins: z.array(z.string().min(1)).optional().describe("Optional list of coin symbols, e.g. ['BTC', 'HYPE/USDC', 'xyz:NVDA']"),
+    dex: z.string().optional().describe("Optional HIP-3 perp DEX name to return only that DEX; omit to cover the default perp, spot and outcome markets plus every HIP-3 DEX")
   },
   READ_ONLY_ANNOTATIONS,
   async ({ coins, dex }) => {
     try {
-      await assertKnownDex(dex);
-      const mids = await client.getAllMids(dex ? { dex } : undefined);
+      const canonicalDex = await directory.canonicalDex(dex);
+      let mids: Record<string, string>;
+      if (canonicalDex) {
+        mids = await client.getAllMids({ dex: canonicalDex });
+      } else {
+        const dexNames = await directory.hip3DexNames();
+        const parts = await Promise.all([
+          client.getAllMids(),
+          ...dexNames.map(d => client.getAllMids({ dex: d }))
+        ]);
+        mids = Object.assign({}, ...parts) as Record<string, string>;
+      }
       if (coins && coins.length > 0) {
+        const match = await matchCoinFilter(coins, Object.keys(mids), canonicalDex);
         const filtered: Record<string, string> = {};
         for (const [k, v] of Object.entries(mids)) {
-          if (coins.some(c => coinMatches(k, c, dex))) filtered[k] = v;
+          if (match.keys.has(k)) filtered[k] = v;
         }
-        const unmatched = unmatchedCoins(coins, Object.keys(mids), dex);
         return jsonResult({
           network: isTestnet ? "testnet" : "mainnet",
+          dex: canonicalDex ?? null,
           mids: filtered,
-          ...(unmatched.length > 0 ? { unmatchedCoins: unmatched, hint: COIN_HINT } : {})
+          ...unmatchedFields(match)
         });
       }
-      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", count: Object.keys(mids).length, mids });
+      return jsonResult({
+        network: isTestnet ? "testnet" : "mainnet",
+        dex: canonicalDex ?? null,
+        ...(canonicalDex ? {} : { hip3Dexes: await directory.hip3DexNames() }),
+        count: Object.keys(mids).length,
+        mids
+      });
     } catch (err) {
       return errorResult(err);
     }
@@ -145,24 +207,28 @@ server.tool(
 
 server.tool(
   "get_order_book",
-  "Get a live L2 order book snapshot (up to 20 levels per side) for a Hyperliquid coin.",
+  "Get a live L2 order book snapshot (up to 20 levels per side) for a Hyperliquid coin: perpetuals, spot pairs (PURR/USDC, HYPE/USDC or @index) and HIP-3 markets (xyz:NVDA). Letter case is ignored.",
   {
-    coin: z.string().min(1).describe("Coin symbol, e.g. BTC, ETH, SOL, HYPE"),
+    coin: z.string().min(1).describe("Coin symbol, e.g. BTC, ETH, HYPE/USDC, @107, xyz:NVDA"),
     depth: z.number().int().min(1).max(20).optional().describe("Max levels per side to return (default 10)"),
     nSigFigs: z.union([z.literal(2), z.literal(3), z.literal(4), z.literal(5)]).optional().describe("Optional price aggregation significant figures")
   },
   READ_ONLY_ANNOTATIONS,
   async ({ coin, depth = 10, nSigFigs }) => {
     try {
-      const book = await client.getOrderBook({ coin: await resolveCoin(coin), nSigFigs });
+      const resolved = await resolveLiveCoin(coin);
+      const book = await client.getOrderBook({ coin: resolved.coin, nSigFigs });
       if (!book) {
-        return jsonResult({ coin, error: "Order book not found for coin" });
+        return errorResult(new Error(`No order book returned for "${resolved.coin}".`));
       }
       const [bids, asks] = book.levels;
       return jsonResult({
         network: isTestnet ? "testnet" : "mainnet",
         coin: book.coin,
+        market: resolved.kind,
+        ...(resolved.dex ? { dex: resolved.dex } : {}),
         time: book.time,
+        ...(isEmptyBook(book) ? { note: "The book has no resting bids or asks on either side." } : {}),
         bids: bids.slice(0, depth),
         asks: asks.slice(0, depth)
       });
@@ -174,43 +240,33 @@ server.tool(
 
 server.tool(
   "get_perp_market_summary",
-  "Get Hyperliquid perpetual market metadata and live contexts (mark price, oracle price, funding rate, open interest, 24h volume).",
+  "Get Hyperliquid perpetual market metadata and live contexts (mark price, oracle price, funding rate, open interest, 24h volume). Without dex, markets from the default perpetual DEX and every HIP-3 DEX are ranked together, so HIP-3 coins such as xyz:NVDA can be requested directly.",
   {
-    coins: z.array(z.string().min(1)).optional().describe("Optional coin filter, e.g. ['BTC', 'ETH', 'HYPE']"),
+    coins: z.array(z.string().min(1)).optional().describe("Optional coin filter, e.g. ['BTC', 'ETH', 'xyz:NVDA']"),
     limit: z.number().int().min(1).max(100).optional().describe("Max markets to return sorted by 24h volume (default 20)"),
-    dex: z.string().optional().describe("Optional HIP-3 perp DEX name")
+    dex: z.string().optional().describe("Optional HIP-3 perp DEX name to return only that DEX; omit to cover the default DEX and every HIP-3 DEX")
   },
   READ_ONLY_ANNOTATIONS,
   async ({ coins, limit = 20, dex }) => {
     try {
-      await assertKnownDex(dex);
-      const [meta, contexts] = await client.getPerpAssetContexts(dex ? { dex } : undefined);
+      const canonicalDex = await directory.canonicalDex(dex);
+      const { rows: allRows, dexes } = await loadPerpRows(canonicalDex);
       const wanted = coins && coins.length > 0 ? coins : null;
-      const rows = meta.universe
-        .map((asset, i) => {
-          const ctx = contexts[i];
-          return {
-            coin: asset.name,
-            maxLeverage: asset.maxLeverage,
-            szDecimals: asset.szDecimals,
-            markPx: ctx?.markPx,
-            oraclePx: ctx?.oraclePx,
-            midPx: ctx?.midPx,
-            funding: ctx?.funding,
-            openInterest: ctx?.openInterest,
-            dayNtlVlm: ctx?.dayNtlVlm
-          };
-        })
-        .filter(row => !wanted || wanted.some(c => coinMatches(row.coin, c, dex)))
+      const match = wanted ? await matchCoinFilter(wanted, allRows.map(r => r.coin), canonicalDex) : null;
+      const rows = allRows
+        .filter(row => (match ? match.keys.has(row.coin) : !row.isDelisted))
         .sort((a, b) => Number(b.dayNtlVlm ?? 0) - Number(a.dayNtlVlm ?? 0))
-        .slice(0, wanted ? wanted.length : limit);
+        .slice(0, match ? undefined : limit)
+        .map(({ premium: _premium, isDelisted, ...row }) => ({ ...row, ...(isDelisted ? { isDelisted } : {}) }));
 
-      const unmatched = wanted ? unmatchedCoins(wanted, meta.universe.map(a => a.name), dex) : [];
       return jsonResult({
         network: isTestnet ? "testnet" : "mainnet",
+        dex: canonicalDex ?? null,
+        dexes,
         count: rows.length,
+        marketsAvailable: allRows.filter(r => !r.isDelisted).length,
         markets: rows,
-        ...(unmatched.length > 0 ? { unmatchedCoins: unmatched, hint: COIN_HINT } : {})
+        ...(match ? unmatchedFields(match) : {})
       });
     } catch (err) {
       return errorResult(err);
@@ -220,9 +276,9 @@ server.tool(
 
 server.tool(
   "get_funding_history",
-  "Get historical hourly funding rates for a Hyperliquid perpetual market.",
+  "Get historical hourly funding rates for a Hyperliquid perpetual market, including HIP-3 markets such as xyz:NVDA.",
   {
-    coin: z.string().min(1).describe("Coin symbol, e.g. BTC, ETH, HYPE"),
+    coin: z.string().min(1).describe("Perpetual coin symbol, e.g. BTC, ETH, HYPE, xyz:NVDA"),
     hours: z.number().int().min(1).max(720).optional().describe("Lookback window in hours (default 24)")
   },
   READ_ONLY_ANNOTATIONS,
@@ -230,12 +286,22 @@ server.tool(
     try {
       const endTime = Date.now();
       const startTime = endTime - hours * 3_600_000;
-      const resolved = await resolveCoin(coin);
-      if (resolved.startsWith("@") || resolved.includes("/")) {
-        throw new Error(`"${coin}" is a spot pair (${resolved}). Funding history is only available for perpetual markets.`);
+      const resolved = await directory.resolveCoin(coin);
+      if (resolved.kind === "spot") {
+        throw new Error(`"${coin}" is a spot pair (${resolved.coin}). Funding history is only available for perpetual markets.`);
       }
-      const history = await client.getFundingHistory({ coin: resolved, startTime, endTime });
-      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", coin, count: history.length, history });
+      if (resolved.kind === "outcome") {
+        throw new Error(`"${coin}" is an outcome market (${resolved.coin}). Funding history is only available for perpetual markets.`);
+      }
+      const history = await client.getFundingHistory({ coin: resolved.coin, startTime, endTime });
+      return jsonResult({
+        network: isTestnet ? "testnet" : "mainnet",
+        coin: resolved.coin,
+        market: resolved.kind,
+        ...(resolved.isDelisted ? { isDelisted: true } : {}),
+        count: history.length,
+        history
+      });
     } catch (err) {
       return errorResult(err);
     }
@@ -253,15 +319,15 @@ server.tool(
     try {
       const predicted = await client.getPredictedFundingRates();
       const wanted = coins && coins.length > 0 ? coins : null;
-      const filtered = wanted
-        ? predicted.filter(([coin]) => wanted.some(c => coinMatches(coin, c)))
+      const match = wanted ? await matchCoinFilter(wanted, predicted.map(([coin]) => coin)) : null;
+      const filtered = match
+        ? predicted.filter(([coin]) => match.keys.has(coin))
         : predicted.slice(0, 25);
-      const unmatched = wanted ? unmatchedCoins(wanted, predicted.map(([coin]) => coin)) : [];
       return jsonResult({
         network: isTestnet ? "testnet" : "mainnet",
         count: filtered.length,
         predicted: filtered,
-        ...(unmatched.length > 0 ? { unmatchedCoins: unmatched, hint: COIN_HINT } : {})
+        ...(match ? unmatchedFields(match) : {})
       });
     } catch (err) {
       return errorResult(err);
@@ -271,9 +337,9 @@ server.tool(
 
 server.tool(
   "get_candles",
-  "Get OHLCV candle snapshots for a Hyperliquid market.",
+  "Get OHLCV candle snapshots for a Hyperliquid market: perpetuals, spot pairs (PURR/USDC, HYPE/USDC or @index) and HIP-3 markets (xyz:NVDA).",
   {
-    coin: z.string().min(1).describe("Coin symbol, e.g. BTC, ETH, HYPE"),
+    coin: z.string().min(1).describe("Coin symbol, e.g. BTC, ETH, HYPE/USDC, xyz:NVDA"),
     interval: z.enum(CANDLE_INTERVALS).describe("Candle interval, e.g. 5m, 15m, 1h, 4h, 1d"),
     hours: z.number().int().min(1).max(2160).optional().describe("Lookback window in hours (default 24)")
   },
@@ -282,8 +348,9 @@ server.tool(
     try {
       const endTime = Date.now();
       const startTime = endTime - hours * 3_600_000;
-      const candles = await client.getCandles({ coin: await resolveCoin(coin), interval, startTime, endTime });
-      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", coin, interval, count: candles.length, candles });
+      const resolved = await resolveLiveCoin(coin);
+      const candles = await client.getCandles({ coin: resolved.coin, interval, startTime, endTime });
+      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", coin: resolved.coin, market: resolved.kind, interval, count: candles.length, candles });
     } catch (err) {
       return errorResult(err);
     }
@@ -292,16 +359,17 @@ server.tool(
 
 server.tool(
   "get_recent_trades",
-  "Get recent public trades for a Hyperliquid market.",
+  "Get recent public trades for a Hyperliquid market: perpetuals, spot pairs (PURR/USDC, HYPE/USDC or @index) and HIP-3 markets (xyz:NVDA).",
   {
-    coin: z.string().min(1).describe("Coin symbol, e.g. BTC, ETH, HYPE"),
+    coin: z.string().min(1).describe("Coin symbol, e.g. BTC, ETH, HYPE/USDC, xyz:NVDA"),
     limit: z.number().int().min(1).max(100).optional().describe("Max trades to return (default 20)")
   },
   READ_ONLY_ANNOTATIONS,
   async ({ coin, limit = 20 }) => {
     try {
-      const trades = await client.getRecentTrades({ coin: await resolveCoin(coin) });
-      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", coin, count: Math.min(trades.length, limit), trades: trades.slice(0, limit) });
+      const resolved = await resolveLiveCoin(coin);
+      const trades = await client.getRecentTrades({ coin: resolved.coin });
+      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", coin: resolved.coin, market: resolved.kind, count: Math.min(trades.length, limit), trades: trades.slice(0, limit) });
     } catch (err) {
       return errorResult(err);
     }
@@ -310,23 +378,52 @@ server.tool(
 
 server.tool(
   "get_account_summary",
-  "Get public Hyperliquid perpetual positions, margin summary, and spot balances for any 0x EVM address.",
+  "Get public Hyperliquid perpetual positions, margin summary, and spot balances for any 0x EVM address. Without dex, positions on every HIP-3 perp DEX are included alongside the default perpetual account.",
   {
     user: evmAddressSchema.describe("Public 0x EVM wallet address"),
-    dex: z.string().optional().describe("Optional HIP-3 perp DEX name")
+    dex: z.string().optional().describe("Optional HIP-3 perp DEX name to read only that DEX; omit to include the default perpetual account and every HIP-3 DEX")
   },
   READ_ONLY_ANNOTATIONS,
   async ({ user, dex }) => {
     try {
-      await assertKnownDex(dex);
-      const [perpSummary, spotBalances] = await Promise.all([
-        client.getPerpAccountSummary(dex ? { user, dex } : { user }),
-        client.getSpotBalances({ user })
+      const canonicalDex = await directory.canonicalDex(dex);
+      if (canonicalDex) {
+        const [perpSummary, spotBalances] = await Promise.all([
+          client.getPerpAccountSummary({ user, dex: canonicalDex }),
+          client.getSpotBalances({ user })
+        ]);
+        return jsonResult({ network: isTestnet ? "testnet" : "mainnet", user, dex: canonicalDex, perpSummary, spotBalances });
+      }
+      const dexNames = await directory.hip3DexNames();
+      const [perpSummary, spotBalances, hip3Summaries] = await Promise.all([
+        client.getPerpAccountSummary({ user }),
+        client.getSpotBalances({ user }),
+        Promise.all(dexNames.map(async d => ({ dex: d, summary: await client.getPerpAccountSummary({ user, dex: d }) })))
       ]);
+      const hip3Positions = hip3Summaries.flatMap(({ dex: d, summary }) =>
+        summary.assetPositions.map(p => ({ dex: d, ...p }))
+      );
+      const hip3Accounts = hip3Summaries
+        .filter(({ summary }) => summary.assetPositions.length > 0 || Number(summary.marginSummary.accountValue) !== 0)
+        .map(({ dex: d, summary }) => ({
+          dex: d,
+          accountValue: summary.marginSummary.accountValue,
+          totalNtlPos: summary.marginSummary.totalNtlPos,
+          totalMarginUsed: summary.marginSummary.totalMarginUsed,
+          withdrawable: summary.withdrawable,
+          positions: summary.assetPositions.length
+        }));
       return jsonResult({
         network: isTestnet ? "testnet" : "mainnet",
         user,
+        dex: null,
         perpSummary,
+        hip3: {
+          dexesChecked: dexNames,
+          positionCount: hip3Positions.length,
+          accounts: hip3Accounts,
+          positions: hip3Positions
+        },
         spotBalances
       });
     } catch (err) {
@@ -337,17 +434,30 @@ server.tool(
 
 server.tool(
   "get_open_orders",
-  "Get currently open Hyperliquid orders for a public 0x EVM address.",
+  "Get currently open Hyperliquid orders for a public 0x EVM address. Without dex, open orders on every HIP-3 perp DEX are included.",
   {
     user: evmAddressSchema.describe("Public 0x EVM wallet address"),
-    dex: z.string().optional().describe("Optional HIP-3 perp DEX name")
+    dex: z.string().optional().describe("Optional HIP-3 perp DEX name to read only that DEX; omit to include the default markets and every HIP-3 DEX")
   },
   READ_ONLY_ANNOTATIONS,
   async ({ user, dex }) => {
     try {
-      await assertKnownDex(dex);
-      const orders = await client.getOpenOrders(dex ? { user, dex } : { user });
-      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", user, count: orders.length, orders });
+      const canonicalDex = await directory.canonicalDex(dex);
+      if (canonicalDex) {
+        const orders = await client.getOpenOrders({ user, dex: canonicalDex });
+        return jsonResult({ network: isTestnet ? "testnet" : "mainnet", user, dex: canonicalDex, count: orders.length, orders });
+      }
+      const dexNames = await directory.hip3DexNames();
+      const [base, ...hip3] = await Promise.all([
+        client.getOpenOrders({ user }),
+        ...dexNames.map(d => client.getOpenOrders({ user, dex: d }))
+      ]);
+      const orders = [...base, ...hip3.flat()];
+      const byDex: Record<string, number> = { default: base.length };
+      dexNames.forEach((d, i) => {
+        if (hip3[i].length > 0) byDex[d] = hip3[i].length;
+      });
+      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", user, dex: null, count: orders.length, countByDex: byDex, orders });
     } catch (err) {
       return errorResult(err);
     }
@@ -374,9 +484,9 @@ server.tool(
 
 server.tool(
   "estimate_order_slippage",
-  "Estimate the average fill price and slippage of a market order by walking the live Hyperliquid L2 order book for a coin, side, and size (coin units) or USD notional. Returns VWAP fill price, best bid and ask, spread in bps, estimated slippage versus mid in bps, price impact versus the touch, levels walked, and estimated maker and taker fees at base tier.",
+  "Estimate the average fill price and slippage of a market order by walking the live Hyperliquid L2 order book for a coin, side, and size (coin units) or USD notional. Works for perpetuals, spot pairs and HIP-3 markets. Returns VWAP fill price, best bid and ask, spread in bps, estimated slippage versus mid in bps, price impact versus the touch, levels walked, and estimated maker and taker fees at base tier. Read-only: no order is placed.",
   {
-    coin: z.string().min(1).describe("Coin symbol, e.g. BTC, ETH, SOL, HYPE"),
+    coin: z.string().min(1).describe("Coin symbol, e.g. BTC, ETH, SOL, HYPE/USDC, xyz:NVDA"),
     side: z.enum(["buy", "sell"]).describe("buy walks the asks, sell walks the bids"),
     size: z.number().positive().optional().describe("Order size in coin units. Provide either size or notionalUsd"),
     notionalUsd: z.number().positive().optional().describe("Order size in USD notional. Provide either size or notionalUsd"),
@@ -388,13 +498,15 @@ server.tool(
       if ((size === undefined) === (notionalUsd === undefined)) {
         return errorResult(new Error("Provide exactly one of size or notionalUsd"), "Invalid input");
       }
-      const book = await client.getOrderBook({ coin: await resolveCoin(coin), nSigFigs });
-      if (!book) {
-        return jsonResult({ coin, error: "Order book not found for coin" });
+      const resolved = await resolveLiveCoin(coin);
+      const book = await client.getOrderBook({ coin: resolved.coin, nSigFigs });
+      if (!book || isEmptyBook(book)) {
+        return errorResult(new Error(`The order book for "${resolved.coin}" has no resting bids or asks, so slippage cannot be estimated.`));
       }
       const estimate = estimateSlippage(book, { coin: book.coin, side, size, notionalUsd });
       return jsonResult({
         network: isTestnet ? "testnet" : "mainnet",
+        market: resolved.kind,
         time: book.time,
         ...estimate,
         note: "Hyperliquid L2 snapshots return up to 20 levels per side, so very large orders may exceed visible depth."
@@ -407,31 +519,32 @@ server.tool(
 
 server.tool(
   "get_top_funding_rates",
-  "Screen live Hyperliquid perpetual markets by current funding rate. Returns the highest positive hourly and annualised funding rates (shorts receive funding) and the most negative rates (longs receive funding), with mark price, open interest, and 24h notional volume, for carry and funding rate screening.",
+  "Screen live Hyperliquid perpetual markets by current funding rate. Without dex, the default perpetual DEX and every HIP-3 DEX are screened together. Returns the highest positive hourly and annualised funding rates (shorts receive funding) and the most negative rates (longs receive funding), with mark price, open interest, and 24h notional volume, for carry and funding rate screening.",
   {
     limit: z.number().int().min(1).max(50).optional().describe("Max markets per list (default 10)"),
     minDayNotionalVolumeUsd: z.number().min(0).optional().describe("Skip markets below this 24h notional volume in USD (default 0)"),
     minOpenInterestUsd: z.number().min(0).optional().describe("Skip markets below this open interest in USD (default 0)"),
-    dex: z.string().optional().describe("Optional HIP-3 perp DEX name")
+    dex: z.string().optional().describe("Optional HIP-3 perp DEX name to screen only that DEX; omit to screen the default DEX and every HIP-3 DEX")
   },
   READ_ONLY_ANNOTATIONS,
   async ({ limit = 10, minDayNotionalVolumeUsd = 0, minOpenInterestUsd = 0, dex }) => {
     try {
-      await assertKnownDex(dex);
-      const [meta, contexts] = await client.getPerpAssetContexts(dex ? { dex } : undefined);
-      const markets = meta.universe.map((asset, i) => ({
-        coin: asset.name,
-        isDelisted: asset.isDelisted,
-        funding: contexts[i]?.funding,
-        markPx: contexts[i]?.markPx,
-        openInterest: contexts[i]?.openInterest,
-        dayNtlVlm: contexts[i]?.dayNtlVlm,
-        premium: contexts[i]?.premium
+      const canonicalDex = await directory.canonicalDex(dex);
+      const { rows, dexes } = await loadPerpRows(canonicalDex);
+      const markets = rows.map(row => ({
+        coin: row.coin,
+        isDelisted: row.isDelisted,
+        funding: row.funding,
+        markPx: row.markPx,
+        openInterest: row.openInterest,
+        dayNtlVlm: row.dayNtlVlm,
+        premium: row.premium ?? undefined
       }));
       const ranked = rankFundingRates(markets, { limit, minDayNotionalVolumeUsd, minOpenInterestUsd });
       return jsonResult({
         network: isTestnet ? "testnet" : "mainnet",
-        dex: dex ?? null,
+        dex: canonicalDex ?? null,
+        dexes,
         filters: { limit, minDayNotionalVolumeUsd, minOpenInterestUsd },
         annualisation: "hourly rate x 24 x 365",
         ...ranked
@@ -444,9 +557,9 @@ server.tool(
 
 server.tool(
   "get_order_book_imbalance",
-  "Measure resting bid versus ask liquidity on the live Hyperliquid L2 order book for a coin. Returns bid and ask depth in coin units and USD, the imbalance ratio from -1 (ask heavy) to 1 (bid heavy), spread in bps, and an optional imbalance within a price band around the mid.",
+  "Measure resting bid versus ask liquidity on the live Hyperliquid L2 order book for a coin, including spot pairs and HIP-3 markets. Returns bid and ask depth in coin units and USD, the imbalance ratio from -1 (ask heavy) to 1 (bid heavy), spread in bps, and an optional imbalance within a price band around the mid.",
   {
-    coin: z.string().min(1).describe("Coin symbol, e.g. BTC, ETH, SOL, HYPE"),
+    coin: z.string().min(1).describe("Coin symbol, e.g. BTC, ETH, SOL, HYPE/USDC, xyz:NVDA"),
     depth: z.number().int().min(1).max(20).optional().describe("Levels per side to include (default 10)"),
     bandBps: z.number().positive().max(1000).optional().describe("Optional price band around the mid in bps for a second imbalance reading"),
     nSigFigs: z.union([z.literal(2), z.literal(3), z.literal(4), z.literal(5)]).optional().describe("Optional price aggregation significant figures")
@@ -454,12 +567,14 @@ server.tool(
   READ_ONLY_ANNOTATIONS,
   async ({ coin, depth = 10, bandBps, nSigFigs }) => {
     try {
-      const book = await client.getOrderBook({ coin: await resolveCoin(coin), nSigFigs });
-      if (!book) {
-        return jsonResult({ coin, error: "Order book not found for coin" });
+      const resolved = await resolveLiveCoin(coin);
+      const book = await client.getOrderBook({ coin: resolved.coin, nSigFigs });
+      if (!book || isEmptyBook(book)) {
+        return errorResult(new Error(`The order book for "${resolved.coin}" has no resting bids or asks, so imbalance cannot be measured.`));
       }
       return jsonResult({
         network: isTestnet ? "testnet" : "mainnet",
+        market: resolved.kind,
         ...orderBookImbalance(book, { depth, bandBps })
       });
     } catch (err) {

@@ -18,6 +18,8 @@ npx -y hyperliquid-api-mcp
 
 - `src/index.ts`: MCP stdio server and tool registrations using `@siebly/hyperliquid-api`
 - `src/analytics.ts`: L2 order book depth, imbalance, funding rate, and candle helpers
+- `src/symbols.ts`: coin resolution through the SDK resolveAsset() helper, HIP-3 DEX lookup, delisted market checks, and readable error formatting
+- `examples/hip3-and-symbols.ts`: spot, HIP-3 and error handling walkthrough over MCP stdio (`npm run example:hip3-and-symbols`)
 
 ## Active Siebly TypeScript SDKs (all 10)
 
