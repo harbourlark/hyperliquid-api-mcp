@@ -63,18 +63,23 @@ Then configure the MCP client with:
 }
 ```
 
-## Available tools (10 read-only tools)
+## Available tools (15 read-only tools)
 
 1. `get_all_mids` (optional `coins`, optional HIP-3 `dex`)
 2. `get_order_book` (`coin`, optional `depth` 1..20, optional `nSigFigs`)
 3. `get_perp_market_summary` (optional `coins`, optional `limit`, optional `dex`)
-4. `get_funding_history` (`coin`, optional `startTime`, optional `endTime`)
+4. `get_funding_history` (`coin`, optional `hours`)
 5. `get_predicted_fundings` (optional `coins`)
-6. `get_candles` (`coin`, `interval`, optional `startTime`, optional `endTime`)
+6. `get_candles` (`coin`, `interval`, optional `hours`)
 7. `get_recent_trades` (`coin`, optional `limit`)
 8. `get_account_summary` (42-char `0x` `user` address, optional `dex`)
 9. `get_open_orders` (42-char `0x` `user` address, optional `dex`)
 10. `get_user_fills` (42-char `0x` `user` address, optional `limit`)
+11. `get_portfolio` (`user`, optional `period`, optional `maxPoints`)
+12. `get_account_history` (`user`, `kind`: `fills`, `funding` or `ledger`, optional time range and filters)
+13. `estimate_order_slippage` (`coin`, `side`, `size` or `notionalUsd`)
+14. `get_top_funding_rates` (optional `limit`, volume and open interest filters, optional `dex`)
+15. `get_order_book_imbalance` (`coin`, optional `depth`, optional `bandBps`)
 
 ## Verification
 

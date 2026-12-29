@@ -7,7 +7,7 @@ This Gemini CLI extension connects the `hyperliquid` MCP server (`hyperliquid-ap
 - Live Hyperliquid perpetual and spot market snapshots, mid prices, and metadata
 - L2 order book depth, spread analysis, and order slippage estimates
 - Historical OHLCV candles, funding rate history, predicted fundings, and recent trades
-- Public `0x` wallet clearinghouse state, open positions, and open orders
+- Public `0x` wallet clearinghouse state, open positions, open orders, portfolio history, fills, funding payments and ledger events
 
 ## Safety
 

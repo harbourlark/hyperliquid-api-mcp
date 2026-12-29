@@ -16,7 +16,7 @@ Need cross-exchange market data beyond Hyperliquid? See the companion multi-exch
 ## Why use this server
 
 - **Zero API keys required**: connects to Hyperliquid public mainnet or testnet endpoints through `@siebly/hyperliquid-api` with no wallet private keys or secrets.
-- **13 focused, typed tools**: Zod-validated inputs for mids, L2 books, perp contexts, funding history, cross-venue predicted funding, candles, trades, public `0x` account inspection, order slippage estimates, funding rate screening, and order book imbalance.
+- **15 focused, typed tools**: Zod-validated inputs for mids, L2 books, perp contexts, funding history, cross-venue predicted funding, candles, trades, public `0x` account inspection, portfolio and account history, order slippage estimates, funding rate screening, and order book imbalance.
 - **HIP-3 market coverage**: `get_all_mids`, `get_perp_market_summary`, `get_top_funding_rates`, `get_account_summary` and `get_open_orders` include every HIP-3 perp DEX by default, and an optional `dex` limits them to one HIP-3 DEX.
 - **Built-in market analysis**: estimate market order slippage from the live L2 book, screen the highest positive and most negative funding rates, and measure bid versus ask liquidity.
 - **Single-command install**: runs directly via `npx -y hyperliquid-api-mcp` on Node.js 20+ with no build step.
@@ -151,7 +151,7 @@ npx @modelcontextprotocol/inspector npx -y hyperliquid-api-mcp
 
 ## Tools reference
 
-All 13 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
+All 15 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
@@ -165,6 +165,8 @@ All 13 tools return pretty-printed JSON payloads with `network: "mainnet" | "tes
 | `get_account_summary` | `user: 0x...`, `dex?: string` | Public perp margin summary, open positions on the default DEX and every HIP-3 DEX, and spot balances for any 42-character `0x` EVM address. |
 | `get_open_orders` | `user: 0x...`, `dex?: string` | Currently open orders, including HIP-3 DEX orders, for any public `0x` EVM address. |
 | `get_user_fills` | `user: 0x...`, `limit?: 1..100` (default `25`) | Recent public trade fills for any `0x` EVM address. |
+| `get_portfolio` | `user: 0x...`, `period?: day \| week \| month \| allTime \| perpDay \| perpWeek \| perpMonth \| perpAllTime`, `maxPoints?: 0 \| 2..100` | Historical account value, PnL and trading volume for a public wallet or vault. |
+| `get_account_history` | `user: 0x...`, `kind: fills \| funding \| ledger`, `days?: 1..365` or `start`, `end`, `coin`, `ledgerTypes`, `limit?: 0..100`, `offset?` | Paginated fills, funding payments or ledger events, with summaries over the requested window. |
 | `estimate_order_slippage` | `coin: string`, `side: buy \| sell`, `size?: number` or `notionalUsd?: number`, `nSigFigs?: 2 \| 3 \| 4 \| 5` | Walks the live L2 book to estimate VWAP fill price, best bid and ask, spread in bps, slippage versus mid in bps, price impact versus the best price, levels walked, and base tier maker and taker fees. |
 | `get_top_funding_rates` | `limit?: 1..50` (default `10`), `minDayNotionalVolumeUsd?: number`, `minOpenInterestUsd?: number`, `dex?: string` | Highest positive and most negative live hourly and annualised funding rates across the default DEX and all HIP-3 DEXs, with mark price, open interest, and 24h notional volume. |
 | `get_order_book_imbalance` | `coin: string`, `depth?: 1..20` (default `10`), `bandBps?: number`, `nSigFigs?: 2 \| 3 \| 4 \| 5` | Resting bid and ask depth in coin units and USD, imbalance ratio from -1 to 1, spread in bps, and optional imbalance within a price band around the mid. |
@@ -187,7 +189,7 @@ HIP-3 builder deployed perpetual DEXs (`xyz`, `io`, `para` and others) list mark
 
 - `get_all_mids`, `get_perp_market_summary` and `get_top_funding_rates` cover the default DEX and every HIP-3 DEX when `dex` is omitted. Pass `dex` to limit the response to one HIP-3 DEX.
 - `get_account_summary` and `get_open_orders` include HIP-3 positions and orders when `dex` is omitted. `get_account_summary` adds a `hip3` object with `positionCount`, per-DEX `accounts` and `positions` (each tagged with its `dex`); `perpSummary` stays the default DEX account. `get_open_orders` adds `countByDex`.
-- `get_user_fills` already returns HIP-3 fills, whose `coin` starts with the DEX name.
+- `get_user_fills` already returns HIP-3 fills, whose `coin` starts with the DEX name. `get_account_history` also includes HIP-3 fills and funding payments.
 - Order books, candles, recent trades, funding history, slippage estimates and book imbalance accept HIP-3 coins directly.
 - `get_predicted_fundings` reports Hyperliquid predicted funding for default DEX perpetuals only, because the underlying endpoint does not list HIP-3 markets.
 
@@ -508,6 +510,118 @@ Example call: `{ "user": "0xe92cdf7b804a836a71219cda2b00274d57ac030f", "limit": 
 }
 ```
 
+### `get_portfolio`
+
+Without `period`, returns eight summaries: the last day, week, month and all time, each for the whole account and for perpetuals only. All amounts are in USD. `accountValueChange` includes deposits and withdrawals; `pnl` comes from the PnL history. `maxPnlDecline` is the largest fall from a peak in that PnL series.
+
+Example call: `{ "user": "0xe92cdf7b804a836a71219cda2b00274d57ac030f", "period": "week", "maxPoints": 3 }`
+
+```json
+{
+  "network": "mainnet",
+  "user": "0xe92cdf7b804a836a71219cda2b00274d57ac030f",
+  "periods": [
+    {
+      "period": "week",
+      "start": {
+        "timeUtc": "2026-12-22T20:54:00.028Z",
+        "value": 36132.002876
+      },
+      "end": {
+        "timeUtc": "2026-12-29T21:03:03.091Z",
+        "value": 45785.707925
+      },
+      "accountValueChange": 9653.705049,
+      "minAccountValue": 36132.002876,
+      "maxAccountValue": 45848.442961,
+      "pnl": 4222.754579,
+      "maxPnlDecline": 529.538626,
+      "volume": 160716383.6,
+      "history": [
+        {
+          "timeUtc": "2026-12-22T20:54:00.028Z",
+          "accountValue": 36132.002876,
+          "pnl": 0
+        },
+        {
+          "timeUtc": "2026-12-26T16:14:00.016Z",
+          "accountValue": 42009.30047,
+          "pnl": 2456.084853
+        },
+        {
+          "timeUtc": "2026-12-29T21:03:03.091Z",
+          "accountValue": 45785.707925,
+          "pnl": 4222.754579
+        }
+      ]
+    }
+  ]
+}
+```
+
+### `get_account_history`
+
+Set `kind` to `fills`, `funding` or `ledger`. The default window is the last 7 days. Pass `days` or an explicit `start` and `end`, up to 365 days. Both ends of the window are inclusive. A date without a time, such as `2026-12-01`, means 00:00 UTC.
+
+The server fetches pages automatically, up to 3 pages for fills (newest first) and 5 pages for funding and ledger events (oldest first). If `complete` is `false`, repeat the request with `end` set to `nextEndTime` for fills, or `start` set to `nextStartTime` for funding or ledger events. The continuation is inclusive, so entries at that exact timestamp can appear in both responses. Hyperliquid only provides the 10,000 most recent fills for an account.
+
+`summary` covers every matching retrieved entry. Displayed `entries` are newest first; use `offset` to display more, or `"limit": 0` to return only the summary. Positive funding amounts are payments received by the account and negative amounts are payments made. HIP-3 markets are included.
+
+Example call: `{ "user": "0xe92cdf7b804a836a71219cda2b00274d57ac030f", "kind": "funding", "days": 90, "limit": 1 }`
+
+```json
+{
+  "network": "mainnet",
+  "user": "0xe92cdf7b804a836a71219cda2b00274d57ac030f",
+  "kind": "funding",
+  "start": "2026-09-30T21:03:04.339Z",
+  "end": "2026-12-29T21:03:04.339Z",
+  "complete": true,
+  "retrievedCount": 508,
+  "matchingCount": 508,
+  "summary": {
+    "receivedUsdc": 75.899866,
+    "paidUsdc": 48.277184,
+    "netUsdc": 27.622682,
+    "byCoin": [
+      {
+        "coin": "BTC",
+        "entries": 272,
+        "receivedUsdc": 63.843331,
+        "paidUsdc": 38.029372,
+        "netUsdc": 25.813959
+      },
+      {
+        "coin": "ETH",
+        "entries": 236,
+        "receivedUsdc": 12.056535,
+        "paidUsdc": 10.247812,
+        "netUsdc": 1.808723
+      }
+    ]
+  },
+  "count": 1,
+  "entries": [
+    {
+      "time": 1798578000005,
+      "hash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "delta": {
+        "type": "funding",
+        "coin": "ETH",
+        "usdc": "0.111993",
+        "szi": "-5.8374",
+        "fundingRate": "0.0000125",
+        "nSamples": null
+      },
+      "timeUtc": "2026-12-29T21:00:00.005Z"
+    }
+  ],
+  "nextOffset": 1
+}
+```
+
+These tools use `getPortfolio()`, `getUserFillsByTime()`, `getUserFundingHistory()` and `getUserNonFundingLedgerUpdates()` from `@siebly/hyperliquid-api`. See the [Hyperliquid SDK documentation](https://docs.siebly.com/hyperliquid/) to use the same calls in your own application.
+
 ## Market analysis tools (v1.1.0)
 
 Version 1.1.0 adds three read-only analysis tools built on the same live Hyperliquid data from [`@siebly/hyperliquid-api`](https://github.com/sieblyio/hyperliquid-api).
@@ -761,6 +875,7 @@ Once connected in Claude Desktop, Cursor, or VS Code, try prompts like:
 6. "Estimate the slippage and fees for buying 250,000 USD of BTC on Hyperliquid right now." (`estimate_order_slippage`)
 7. "Which Hyperliquid perpetual markets have the highest positive and most negative funding rates among markets with over 1 million USD daily volume?" (`get_top_funding_rates`)
 8. "Is the Hyperliquid BTC order book bid heavy or ask heavy within 5 bps of the mid?" (`get_order_book_imbalance`)
+9. "How much funding has this Hyperliquid wallet paid and received over the last 30 days, and how has its portfolio value changed this week?" (`get_account_history`, `get_portfolio`)
 
 ## Testnet mode
 
@@ -788,7 +903,7 @@ npm run build
 npm run smoke
 ```
 
-`npm run example:hip3-and-symbols` runs the spot and HIP-3 walkthrough in [`examples/hip3-and-symbols.ts`](./examples/hip3-and-symbols.ts). `npm run smoke` runs [`examples/mcp-client-demo.mjs`](./examples/mcp-client-demo.mjs), which spawns `dist/index.js` over real MCP stdio JSON-RPC using `@modelcontextprotocol/sdk/client`, checks that all 13 tools are listed, and exercises live read-only mainnet queries without any API keys.
+`npm run example:hip3-and-symbols` runs the spot and HIP-3 walkthrough in [`examples/hip3-and-symbols.ts`](./examples/hip3-and-symbols.ts). `npm run smoke` runs [`examples/mcp-client-demo.mjs`](./examples/mcp-client-demo.mjs), which spawns `dist/index.js` over real MCP stdio JSON-RPC using `@modelcontextprotocol/sdk/client`, checks that all 15 tools are listed, and exercises live read-only mainnet queries without any API keys.
 
 ## Troubleshooting and FAQ
 
@@ -796,7 +911,7 @@ npm run smoke
 - **Client cannot find `npx`**: GUI apps such as Claude Desktop on macOS may not see your shell `PATH`. Use the full path to `npx` (for example `/usr/local/bin/npx`) as `command`, or build locally and set `command` to `node` with the absolute path to `dist/index.js` as the argument.
 - **Invalid JSON-RPC output in an MCP client**: MCP stdio servers reserve `stdout` strictly for JSON-RPC frames. If you fork this repo, log diagnostics only to `stderr` (`console.error`), never `console.log`.
 - **Server starts but no tools appear**: the server speaks MCP over stdio only. Running it in a terminal shows no output; check the client's MCP logs for startup errors instead.
-- **`Expected a 42-character 0x EVM address`**: `get_account_summary`, `get_open_orders` and `get_user_fills` validate `user` against `/^0x[a-fA-F0-9]{40}$/`. Pass the public account address, not an API wallet address, when you want the main account's positions.
+- **`Expected a 42-character 0x EVM address`**: `get_account_summary`, `get_open_orders`, `get_user_fills`, `get_portfolio` and `get_account_history` validate `user` against `/^0x[a-fA-F0-9]{40}$/`. Pass the public account address, not an API wallet address, when you want the main account's positions.
 - **`Unknown Hyperliquid coin "..."`**: use the base ticker for perpetuals (`BTC`, not `BTCUSDT`), `PURR/USDC` or `@<index>` for spot pairs, and `<dex>:<coin>` for HIP-3 markets. See [Coin names](#coin-names).
 - **A `coins` filter returns fewer markets than expected**: coins that did not match are listed in `unmatchedCoins`. On a HIP-3 `dex`, use either the full `xyz:AAPL` name or the bare `AAPL` ticker. Without `dex`, use the full HIP-3 name.
 - **`"NVDA" is a HIP-3 ticker`**: HIP-3 markets need the DEX prefix, for example `xyz:NVDA` or `io:NVDA`.
@@ -809,7 +924,7 @@ npm run smoke
 
 ### FAQ
 
-**Do I need an API key or wallet?** No. All 13 tools read public info endpoints, and account tools only need a public `0x` address.
+**Do I need an API key or wallet?** No. All 15 tools read public info endpoints, and account tools only need a public `0x` address.
 
 **Can this server place orders or move funds?** No. It has no signing code and no exchange action calls. `estimate_order_slippage` only walks the public order book.
 
@@ -839,7 +954,7 @@ See [`SECURITY.md`](./SECURITY.md) for reporting vulnerabilities.
 
 [![hyperliquid-api-mcp MCP server](https://glama.ai/mcp/servers/harbourlark/hyperliquid-api-mcp/badges/score.svg)](https://glama.ai/mcp/servers/harbourlark/hyperliquid-api-mcp)
 
-The [Glama MCP server listing for hyperliquid-api-mcp](https://glama.ai/mcp/servers/harbourlark/hyperliquid-api-mcp) lets you browse the server's 13 tools, check its quality score, and try the server online with [MCP Inspector](https://glama.ai/mcp/inspector) before installing it.
+The [Glama MCP server listing for hyperliquid-api-mcp](https://glama.ai/mcp/servers/harbourlark/hyperliquid-api-mcp) lets you browse the server's tools, check its quality score, and try the server online with [MCP Inspector](https://glama.ai/mcp/inspector) before installing it.
 
 ## Related links
 

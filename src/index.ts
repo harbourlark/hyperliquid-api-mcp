@@ -13,6 +13,13 @@ import {
 import { z } from "zod";
 import { estimateSlippage, rankFundingRates, orderBookImbalance } from "./analytics.js";
 import { fetchFundingHistory } from "./funding.js";
+import {
+  LEDGER_TYPES,
+  PORTFOLIO_PERIODS,
+  fetchAccountHistory,
+  resolveHistoryWindow,
+  summarisePortfolio
+} from "./account-history.js";
 
 const isTestnet = process.env.HYPERLIQUID_TESTNET === "true" || process.argv.includes("--testnet");
 const client = new RestClient({ testnet: isTestnet });
@@ -477,6 +484,67 @@ server.tool(
     try {
       const fills = await client.getUserFills({ user });
       return jsonResult({ network: isTestnet ? "testnet" : "mainnet", user, count: Math.min(fills.length, limit), fills: fills.slice(0, limit) });
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+server.tool(
+  "get_portfolio",
+  "Get historical Hyperliquid portfolio value, profit and loss, and trading volume for a public 0x EVM address or vault. Without period, returns a compact summary of the day, week, month and all-time periods for the whole account and for perpetuals only. With period, also returns sampled history.",
+  {
+    user: evmAddressSchema.describe("Public 0x EVM wallet or vault address"),
+    period: z.enum(PORTFOLIO_PERIODS).optional().describe("Optional single period. Periods starting with perp cover perpetual trading only"),
+    maxPoints: z.union([z.literal(0), z.number().int().min(2).max(100)]).optional().describe("Evenly sampled history points per period, including the first and last. 0 omits history. Default 0 without period, 20 with period")
+  },
+  READ_ONLY_ANNOTATIONS,
+  async ({ user, period, maxPoints }) => {
+    try {
+      const portfolio = await client.getPortfolio({ user });
+      return jsonResult({
+        network: isTestnet ? "testnet" : "mainnet",
+        user,
+        periods: summarisePortfolio(portfolio, { period, maxPoints })
+      });
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+server.tool(
+  "get_account_history",
+  "Get paginated historical Hyperliquid account activity for a public 0x EVM address: trade fills, funding payments received and paid, or ledger events such as deposits, withdrawals, transfers, liquidations and vault movements. Summaries cover every matching retrieved entry, even when only some entries are displayed. Defaults to the last 7 days.",
+  {
+    user: evmAddressSchema.describe("Public 0x EVM wallet or vault address"),
+    kind: z.enum(["fills", "funding", "ledger"]).describe("fills: trade fills; funding: funding payments for this account; ledger: deposits, withdrawals, transfers, liquidations and other non-funding events"),
+    days: z.number().int().min(1).max(365).optional().describe("Lookback in days before end (default 7). Do not combine with start"),
+    start: z.string().min(1).optional().describe("Inclusive start: UTC date (2026-12-01, meaning 00:00 UTC) or timestamp with time zone (2026-12-01T09:30:00Z)"),
+    end: z.string().min(1).optional().describe("Inclusive end in the same formats as start (default now). A date means 00:00 UTC on that date"),
+    coin: z.string().min(1).optional().describe("Optional coin filter for fills or funding, e.g. BTC, HYPE/USDC, xyz:NVDA"),
+    ledgerTypes: z.array(z.enum(LEDGER_TYPES)).min(1).optional().describe("Optional ledger event types, e.g. ['deposit', 'withdraw', 'liquidation']. Only with kind ledger"),
+    limit: z.number().int().min(0).max(100).optional().describe("Max entries to display, newest first (default 20). Use 0 for the summary only"),
+    offset: z.number().int().min(0).optional().describe("Number of matching entries to skip when displaying (default 0). Use nextOffset from a previous response")
+  },
+  READ_ONLY_ANNOTATIONS,
+  async ({ user, kind, days, start, end, coin, ledgerTypes, limit = 20, offset = 0 }) => {
+    try {
+      const window = resolveHistoryWindow({ days, start, end });
+      if (kind === "ledger" && coin !== undefined) {
+        throw new Error("coin applies only to fills and funding. Use ledgerTypes to filter ledger entries.");
+      }
+      const resolved = coin !== undefined ? await directory.resolveCoin(coin) : undefined;
+      const history = await fetchAccountHistory(client, {
+        user,
+        kind,
+        ...window,
+        coin: resolved?.coin,
+        ledgerTypes,
+        limit,
+        offset
+      });
+      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", user, ...history });
     } catch (err) {
       return errorResult(err);
     }

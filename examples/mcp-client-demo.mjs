@@ -36,8 +36,8 @@ async function main() {
   try {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name);
-    if (names.length !== 13) {
-      throw new Error(`Expected 13 tools, got ${names.length}: ${names.join(", ")}`);
+    if (names.length !== 15) {
+      throw new Error(`Expected 15 tools, got ${names.length}: ${names.join(", ")}`);
     }
     console.log(`[PASS] listTools: ${names.length} tools registered (${names.join(", ")})`);
 
@@ -107,6 +107,18 @@ async function main() {
       "get_order_book_imbalance"
     );
     console.log(`[PASS] get_order_book_imbalance (ETH, 10 levels): imbalance=${imbalance.imbalance} (${imbalance.pressure})`);
+
+    const portfolio = parseJsonToolResult(
+      await client.callTool({ name: "get_portfolio", arguments: { user: HLP_VAULT_ADDRESS, period: "week", maxPoints: 3 } }),
+      "get_portfolio"
+    );
+    console.log("[PASS] get_portfolio (HLP vault): " + portfolio.periods.length + " period");
+
+    const history = parseJsonToolResult(
+      await client.callTool({ name: "get_account_history", arguments: { user: HLP_VAULT_ADDRESS, kind: "ledger", days: 1, limit: 0 } }),
+      "get_account_history"
+    );
+    console.log("[PASS] get_account_history (HLP vault): " + history.matchingCount + " ledger events, complete=" + history.complete);
 
     console.log("All live MCP stdio smoke checks passed.");
   } finally {
