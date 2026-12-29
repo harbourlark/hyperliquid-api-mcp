@@ -12,6 +12,7 @@ import {
 } from "./symbols.js";
 import { z } from "zod";
 import { estimateSlippage, rankFundingRates, orderBookImbalance } from "./analytics.js";
+import { fetchFundingHistory } from "./funding.js";
 
 const isTestnet = process.env.HYPERLIQUID_TESTNET === "true" || process.argv.includes("--testnet");
 const client = new RestClient({ testnet: isTestnet });
@@ -276,7 +277,7 @@ server.tool(
 
 server.tool(
   "get_funding_history",
-  "Get historical hourly funding rates for a Hyperliquid perpetual market, including HIP-3 markets such as xyz:NVDA.",
+  "Get historical hourly funding rates for a Hyperliquid perpetual market, including HIP-3 markets such as xyz:NVDA. Automatically fetches every page in the requested window, up to 30 days.",
   {
     coin: z.string().min(1).describe("Perpetual coin symbol, e.g. BTC, ETH, HYPE, xyz:NVDA"),
     hours: z.number().int().min(1).max(720).optional().describe("Lookback window in hours (default 24)")
@@ -293,7 +294,7 @@ server.tool(
       if (resolved.kind === "outcome") {
         throw new Error(`"${coin}" is an outcome market (${resolved.coin}). Funding history is only available for perpetual markets.`);
       }
-      const history = await client.getFundingHistory({ coin: resolved.coin, startTime, endTime });
+      const history = await fetchFundingHistory(client, { coin: resolved.coin, startTime, endTime });
       return jsonResult({
         network: isTestnet ? "testnet" : "mainnet",
         coin: resolved.coin,

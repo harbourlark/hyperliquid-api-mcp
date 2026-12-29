@@ -4,6 +4,7 @@ All notable changes to `hyperliquid-api-mcp` are documented here.
 
 ## Unreleased
 
+- `get_funding_history` now paginates through the entire requested window and removes duplicate entries, fixing missing recent data on requests longer than 500 hours.
 - Coin arguments and `coins` filters now resolve through the SDK `resolveAsset()` helper, so spot pair names such as `HYPE/USDC` match their `@index` key in `get_all_mids` and letter case variants such as `hype/usdc` and `xyz:nvda` resolve everywhere.
 - `get_all_mids`, `get_perp_market_summary` and `get_top_funding_rates` cover the default perpetual DEX and every HIP-3 DEX when `dex` is omitted; `dex` limits the response to one HIP-3 DEX and accepts any letter case.
 - `get_account_summary` and `get_open_orders` include HIP-3 positions and open orders when `dex` is omitted (`hip3` object and `countByDex`).

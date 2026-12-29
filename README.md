@@ -312,7 +312,7 @@ Example call: `{ "coins": ["BTC", "HYPE"] }`
 
 ### `get_funding_history`
 
-**Output**: `network`, `coin`, `count` and `history[]` of hourly entries with `coin`, `fundingRate` (hourly rate as a fraction), `premium` and `time`, oldest first. Perpetual markets only; a spot pair returns an error.
+**Output**: `network`, `coin`, `count` and `history[]` of hourly entries with `coin`, `fundingRate` (hourly rate as a fraction), `premium` and `time`, oldest first. Automatically paginates through the whole requested window (up to `hours: 720`, or 30 days) and removes duplicate entries. Perpetual markets only; a spot pair returns an error.
 
 Example call: `{ "coin": "BTC", "hours": 3 }`
 
