@@ -13,6 +13,7 @@ import {
 import { z } from "zod";
 import { estimateSlippage, rankFundingRates, orderBookImbalance } from "./analytics.js";
 import { fetchFundingHistory } from "./funding.js";
+import { inspectPredictionMarket, listPredictionMarkets, predictionAccount, twapHistory } from "./predictions.js";
 import { inspectHoldings, inspectVault, listSpotMarkets, listSubaccounts } from "./holdings.js";
 import {
   LEDGER_TYPES,
@@ -719,6 +720,84 @@ server.tool(
   async ({ user, limit = 10, offset = 0 }) => {
     try {
       return jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...await listSubaccounts(client, user, limit, offset) });
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+const outcomeSchema = z.number().int().min(0);
+const predictionLimit = z.number().int().min(1).max(50).optional();
+
+server.tool(
+  "get_prediction_markets",
+  "Search active Hyperliquid HIP-4 prediction markets and outcome contracts. Returns both sides, their prices and coin identifiers, and the parent question for multi-outcome markets. Paginated.",
+  {
+    search: z.string().min(1).max(100).optional().describe("Words to match in the market or question name or description, e.g. BTC"),
+    venue: z.string().min(1).max(50).optional().describe("Optional venue name; responses list available venues"),
+    question: outcomeSchema.optional().describe("Optional parent question ID"),
+    limit: predictionLimit.describe("Maximum markets to return (default 20)"),
+    offset: z.number().int().min(0).optional().describe("Number of matching markets to skip (default 0)")
+  },
+  READ_ONLY_ANNOTATIONS,
+  async ({ search, venue, question, limit = 20, offset = 0 }) => {
+    try {
+      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...await listPredictionMarkets(client, { search, venue, question, limit, offset }) });
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+server.tool(
+  "get_prediction_market_details",
+  "Inspect one Hyperliquid HIP-4 prediction market: live order book and recent trades for the first side, related outcomes in the same question, or settlement payouts if the market has settled.",
+  {
+    outcome: outcomeSchema.describe("Outcome ID returned by get_prediction_markets"),
+    depth: z.number().int().min(1).max(20).optional().describe("Order book levels per side (default 5)")
+  },
+  READ_ONLY_ANNOTATIONS,
+  async ({ outcome, depth = 5 }) => {
+    try {
+      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...await inspectPredictionMarket(client, outcome, depth) });
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+server.tool(
+  "get_prediction_market_account",
+  "Get a public Hyperliquid account's prediction market holdings, their current or settled values, mergeable pairs of opposite sides, and open prediction market orders.",
+  {
+    user: evmAddressSchema.describe("Public 0x account address"),
+    limit: predictionLimit.describe("Maximum holdings to return (default 20)"),
+    offset: z.number().int().min(0).optional().describe("Number of holdings to skip (default 0)")
+  },
+  READ_ONLY_ANNOTATIONS,
+  async ({ user, limit = 20, offset = 0 }) => {
+    try {
+      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...await predictionAccount(client, user, limit, offset) });
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+server.tool(
+  "get_twap_history",
+  "Get a public Hyperliquid account's time-weighted average price (TWAP) orders: latest status, execution progress, average execution price and recent slice fills.",
+  {
+    user: evmAddressSchema.describe("Public 0x account address"),
+    coin: z.string().min(1).optional().describe("Optional market filter, e.g. BTC, HYPE/USDC or xyz:NVDA"),
+    limit: predictionLimit.describe("Maximum TWAP orders and recent fills to return (default 20)"),
+    offset: z.number().int().min(0).optional().describe("Number of TWAP orders to skip (default 0)")
+  },
+  READ_ONLY_ANNOTATIONS,
+  async ({ user, coin, limit = 20, offset = 0 }) => {
+    try {
+      const resolved = coin === undefined ? undefined : (await directory.resolveCoin(coin)).coin;
+      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...await twapHistory(client, user, { coin: resolved, limit, offset }) });
     } catch (err) {
       return errorResult(err);
     }

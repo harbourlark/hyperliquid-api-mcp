@@ -16,7 +16,7 @@ Need cross-exchange market data beyond Hyperliquid? See the companion multi-exch
 ## Why use this server
 
 - **Zero API keys required**: connects to Hyperliquid public mainnet or testnet endpoints through `@siebly/hyperliquid-api` with no wallet private keys or secrets.
-- **19 focused, typed tools**: Zod-validated inputs for mids, L2 books, perp contexts, funding history, cross-venue predicted funding, candles, trades, public `0x` account inspection, portfolio and account history, order slippage estimates, funding rate screening, and order book imbalance.
+- **23 focused, typed tools**: Zod-validated inputs for mids, L2 books, perp contexts, funding history, cross-venue predicted funding, candles, trades, public `0x` account inspection, portfolio and account history, order slippage estimates, funding rate screening, and order book imbalance.
 - **HIP-3 market coverage**: `get_all_mids`, `get_perp_market_summary`, `get_top_funding_rates`, `get_account_summary` and `get_open_orders` include every HIP-3 perp DEX by default, and an optional `dex` limits them to one HIP-3 DEX.
 - **Built-in market analysis**: estimate market order slippage from the live L2 book, screen the highest positive and most negative funding rates, and measure bid versus ask liquidity.
 - **Single-command install**: runs directly via `npx -y hyperliquid-api-mcp` on Node.js 20+ with no build step.
@@ -170,7 +170,7 @@ npx @modelcontextprotocol/inspector npx -y hyperliquid-api-mcp
 
 ## Tools reference
 
-All 19 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
+All 23 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
@@ -193,6 +193,10 @@ All 19 tools return pretty-printed JSON payloads with `network: "mainnet" | "tes
 | `get_vault_details` | `vaultAddress: 0x...`, `user?: 0x...`, `followersLimit?: 0..50` | Public vault details, followers, default perpetual DEX positions and portfolio values. |
 | `get_vaults_and_staking` | `user: 0x...`, `limit?: 0..100` | Public vault deposits, led vaults, HYPE staking, validator delegations and staking history. |
 | `get_subaccounts` | `user: 0x...`, `limit?: 1..50`, `offset?` | Paginated subaccounts with Spot balances and perpetual positions on every DEX. |
+| `get_prediction_markets` | `search?`, `venue?`, `question?`, `limit?: 1..50`, `offset?` | Paginated HIP-4 prediction markets with prices for both sides and parent questions. |
+| `get_prediction_market_details` | `outcome: number`, `depth?: 1..20` | Prediction market order book, recent trades, related outcomes or settlement payouts. |
+| `get_prediction_market_account` | `user: 0x...`, `limit?: 1..50`, `offset?` | Public prediction market holdings, valuations, mergeable pairs and open orders. |
+| `get_twap_history` | `user: 0x...`, `coin?`, `limit?: 1..50`, `offset?` | Public TWAP orders with execution progress, average price and recent slice fills. |
 
 
 ### Coin names
@@ -894,6 +898,10 @@ Call `get_vault_details` with `{"vaultAddress": "0xdfc24b077bc1425ad1dea75bcb6f8
 
 Call `get_vaults_and_staking` and `get_subaccounts` with a public account address to read vault and staking holdings and the state of each subaccount. These tools are available from this repository's current source; the published npm release may not yet include them.
 
+## Prediction markets and TWAP orders
+
+Call `get_prediction_markets` with `{"search": "BTC"}` to find Hyperliquid HIP-4 prediction markets, then pass an outcome ID to `get_prediction_market_details`. Use the returned `coin`, such as `#14880`, with the other market data tools. `get_prediction_market_account` and `get_twap_history` read public account data only. These tools are available from this repository's current source; the published npm release may not yet include them. See the [Hyperliquid prediction markets API guide](https://docs.siebly.com/hyperliquid/guides/hyperliquid-prediction-markets-api.html) and [Siebly](https://siebly.io/).
+
 ## Example prompts
 
 Once connected in Claude Desktop, Cursor, or VS Code, try prompts like:
@@ -955,7 +963,7 @@ npm run smoke
 
 ### FAQ
 
-**Do I need an API key or wallet?** No. All 19 tools read public info endpoints, and account tools only need a public `0x` address.
+**Do I need an API key or wallet?** No. All 23 tools read public info endpoints, and account tools only need a public `0x` address.
 
 **Can this server place orders or move funds?** No. It has no signing code and no exchange action calls. `estimate_order_slippage` only walks the public order book.
 

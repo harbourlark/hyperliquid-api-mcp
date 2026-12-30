@@ -53,3 +53,10 @@ Public market data requires no API keys. Whenever authenticated exchange API key
 - get_vault_details: public vault details, followers, positions and portfolio history summary.
 - get_vaults_and_staking: public vault deposits, led vaults and HYPE staking.
 - get_subaccounts: paginated subaccount Spot balances and perpetual positions across DEXs.
+
+## Prediction markets and TWAP orders
+
+- get_prediction_markets: search active HIP-4 prediction markets with prices for both sides.
+- get_prediction_market_details: prediction market order book, recent trades, related outcomes or settlement.
+- get_prediction_market_account: public account prediction market holdings and open orders.
+- get_twap_history: public account TWAP orders, execution progress and recent slice fills.
