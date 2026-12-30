@@ -4,6 +4,8 @@ All notable changes to `hyperliquid-api-mcp` are documented here.
 
 ## Unreleased
 
+- Added read-only `compare_candles` tool for comparing closed candles across multiple markets.
+
 - Added read-only `get_order_history`, `get_order_details`, `get_token_details` and `get_lending` tools.
 
 - Added read-only `get_prediction_markets`, `get_prediction_market_details`, `get_prediction_market_account` and `get_twap_history` tools.

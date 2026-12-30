@@ -13,6 +13,7 @@ import {
 import { z } from "zod";
 import { estimateSlippage, rankFundingRates, orderBookImbalance } from "./analytics.js";
 import { fetchFundingHistory } from "./funding.js";
+import { compareCandles } from "./candle-comparison.js";
 import { lending, orderDetails, orderHistory, tokenDetails } from "./orders-tokens.js";
 import { inspectPredictionMarket, listPredictionMarkets, predictionAccount, twapHistory } from "./predictions.js";
 import { inspectHoldings, inspectVault, listSpotMarkets, listSubaccounts } from "./holdings.js";
@@ -877,6 +878,24 @@ server.tool(
   async ({ token, user, interestDays = 7 }) => {
     try {
       return jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...await lending(client, { token, user, interestDays }) });
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+server.tool(
+  "compare_candles",
+  "Compare up to 10 Hyperliquid perpetual, Spot or HIP-3 markets using closed candles. Returns compact price change, volume, volatility and drawdown statistics, plus correlation of returns against the first successful market. A failed market does not discard the others.",
+  {
+    coins: z.array(z.string().min(1)).min(1).max(10).describe("Coin symbols, e.g. BTC, ETH, HYPE/USDC, xyz:NVDA. The first successful market is the benchmark."),
+    interval: z.enum(["5m", "15m", "1h", "4h", "1d"]).optional().describe("Candle interval (default 1h)"),
+    hours: z.number().int().min(1).max(2160).optional().describe("Lookback window in hours (default 24), with at most 1000 candles per market")
+  },
+  READ_ONLY_ANNOTATIONS,
+  async ({ coins, interval = "1h", hours = 24 }) => {
+    try {
+      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...await compareCandles(client, coins, resolveLiveCoin, interval, hours) });
     } catch (err) {
       return errorResult(err);
     }

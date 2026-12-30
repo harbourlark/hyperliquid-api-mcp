@@ -67,3 +67,4 @@ Public market data requires no API keys. Whenever authenticated exchange API key
 - get_order_details: one order and its fills by order ID or client order ID.
 - get_token_details: Spot token supply, market capitalisation and trading pairs.
 - get_lending: lending reserves, interest rates and optional public account positions.
+- compare_candles: compare closed candle price changes, volume, volatility, drawdowns and correlations across up to 10 markets.
