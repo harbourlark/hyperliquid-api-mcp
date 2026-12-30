@@ -63,7 +63,7 @@ Then configure the MCP client with:
 }
 ```
 
-## Available tools (15 read-only tools)
+## Available tools (19 read-only tools)
 
 1. `get_all_mids` (optional `coins`, optional HIP-3 `dex`)
 2. `get_order_book` (`coin`, optional `depth` 1..20, optional `nSigFigs`)
@@ -80,6 +80,10 @@ Then configure the MCP client with:
 13. `estimate_order_slippage` (`coin`, `side`, `size` or `notionalUsd`)
 14. `get_top_funding_rates` (optional `limit`, volume and open interest filters, optional `dex`)
 15. `get_order_book_imbalance` (`coin`, optional `depth`, optional `bandBps`)
+16. `get_spot_markets` (optional `search`, `quote`, `limit`, `offset`)
+17. `get_vault_details` (`vaultAddress`, optional `user`, `followersLimit`)
+18. `get_vaults_and_staking` (`user`, optional `limit`)
+19. `get_subaccounts` (`user`, optional `limit`, `offset`)
 
 ## Verification
 

@@ -13,6 +13,7 @@ import {
 import { z } from "zod";
 import { estimateSlippage, rankFundingRates, orderBookImbalance } from "./analytics.js";
 import { fetchFundingHistory } from "./funding.js";
+import { inspectHoldings, inspectVault, listSpotMarkets, listSubaccounts } from "./holdings.js";
 import {
   LEDGER_TYPES,
   PORTFOLIO_PERIODS,
@@ -646,6 +647,78 @@ server.tool(
         market: resolved.kind,
         ...orderBookImbalance(book, { depth, bandBps })
       });
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+server.tool(
+  "get_spot_markets",
+  "List Hyperliquid Spot markets with readable pair names, token IDs, size precision, live prices, price changes, daily volume and circulating supply. Filter by token name, coin identifier, token ID or quote token. Sorted by daily quoted volume and paginated.",
+  {
+    search: z.string().min(1).max(100).optional().describe("Token or pair name, coin identifier such as @107, or token ID"),
+    quote: z.string().min(1).max(30).optional().describe("Quote token filter, e.g. USDC"),
+    limit: z.number().int().min(1).max(100).optional().describe("Maximum markets to return (default 20)"),
+    offset: z.number().int().min(0).optional().describe("Number of matching markets to skip (default 0)")
+  },
+  READ_ONLY_ANNOTATIONS,
+  async ({ search, quote, limit = 20, offset = 0 }) => {
+    try {
+      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...await listSpotMarkets(client, { search, quote, limit, offset }) });
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+server.tool(
+  "get_vault_details",
+  "Inspect a public Hyperliquid vault: description, leader, deposit status, largest reported followers, default perpetual DEX positions and latest portfolio values for each period. Optionally include one user's follower state.",
+  {
+    vaultAddress: evmAddressSchema.describe("Public 0x address of the vault"),
+    user: evmAddressSchema.optional().describe("Optional public 0x address of a vault depositor"),
+    followersLimit: z.number().int().min(0).max(50).optional().describe("Maximum followers to return (default 5)")
+  },
+  READ_ONLY_ANNOTATIONS,
+  async ({ vaultAddress, user, followersLimit = 5 }) => {
+    try {
+      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...await inspectVault(client, vaultAddress, user, followersLimit) });
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+server.tool(
+  "get_vaults_and_staking",
+  "Get a public Hyperliquid account's vault deposits, vaults it leads, HYPE staking summary, validator delegations, and recent staking rewards and history.",
+  {
+    user: evmAddressSchema.describe("Public 0x account address"),
+    limit: z.number().int().min(0).max(100).optional().describe("Maximum entries in each returned list (default 10)")
+  },
+  READ_ONLY_ANNOTATIONS,
+  async ({ user, limit = 10 }) => {
+    try {
+      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...await inspectHoldings(client, user, limit) });
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+server.tool(
+  "get_subaccounts",
+  "List a public Hyperliquid account's subaccounts with their Spot balances and perpetual positions on every DEX. Balances are reported separately for each subaccount.",
+  {
+    user: evmAddressSchema.describe("Public 0x address of the master account"),
+    limit: z.number().int().min(1).max(50).optional().describe("Maximum subaccounts to return (default 10)"),
+    offset: z.number().int().min(0).optional().describe("Number of subaccounts to skip (default 0)")
+  },
+  READ_ONLY_ANNOTATIONS,
+  async ({ user, limit = 10, offset = 0 }) => {
+    try {
+      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...await listSubaccounts(client, user, limit, offset) });
     } catch (err) {
       return errorResult(err);
     }

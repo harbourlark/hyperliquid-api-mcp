@@ -46,3 +46,10 @@ Public market data requires no API keys. Whenever authenticated exchange API key
 - Siebly Docs: https://docs.siebly.com/
 - Siebly Docs llms.txt: https://docs.siebly.com/llms.txt
 - Siebly Website: https://siebly.io and https://siebly.com
+
+## Spot discovery, vaults and subaccounts
+
+- get_spot_markets: paginated Spot markets with readable pairs, token IDs, prices and volume.
+- get_vault_details: public vault details, followers, positions and portfolio history summary.
+- get_vaults_and_staking: public vault deposits, led vaults and HYPE staking.
+- get_subaccounts: paginated subaccount Spot balances and perpetual positions across DEXs.

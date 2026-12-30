@@ -4,6 +4,8 @@ All notable changes to `hyperliquid-api-mcp` are documented here.
 
 ## Unreleased
 
+- Added read-only `get_spot_markets`, `get_vault_details`, `get_vaults_and_staking` and `get_subaccounts` tools for Spot discovery, vaults, HYPE staking and subaccounts across all perpetual DEXs.
+
 - Added `get_portfolio` for portfolio value, PnL and trading volume by period, with optional sampled history.
 - Added `get_account_history` for paginated historical fills, funding payments and ledger events, with date ranges, filters and summaries.
 - `get_funding_history` now paginates through the entire requested window and removes duplicate entries, fixing missing recent data on requests longer than 500 hours.

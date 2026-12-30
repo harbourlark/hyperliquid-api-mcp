@@ -16,7 +16,7 @@ Need cross-exchange market data beyond Hyperliquid? See the companion multi-exch
 ## Why use this server
 
 - **Zero API keys required**: connects to Hyperliquid public mainnet or testnet endpoints through `@siebly/hyperliquid-api` with no wallet private keys or secrets.
-- **15 focused, typed tools**: Zod-validated inputs for mids, L2 books, perp contexts, funding history, cross-venue predicted funding, candles, trades, public `0x` account inspection, portfolio and account history, order slippage estimates, funding rate screening, and order book imbalance.
+- **19 focused, typed tools**: Zod-validated inputs for mids, L2 books, perp contexts, funding history, cross-venue predicted funding, candles, trades, public `0x` account inspection, portfolio and account history, order slippage estimates, funding rate screening, and order book imbalance.
 - **HIP-3 market coverage**: `get_all_mids`, `get_perp_market_summary`, `get_top_funding_rates`, `get_account_summary` and `get_open_orders` include every HIP-3 perp DEX by default, and an optional `dex` limits them to one HIP-3 DEX.
 - **Built-in market analysis**: estimate market order slippage from the live L2 book, screen the highest positive and most negative funding rates, and measure bid versus ask liquidity.
 - **Single-command install**: runs directly via `npx -y hyperliquid-api-mcp` on Node.js 20+ with no build step.
@@ -170,7 +170,7 @@ npx @modelcontextprotocol/inspector npx -y hyperliquid-api-mcp
 
 ## Tools reference
 
-All 15 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
+All 19 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
@@ -189,6 +189,10 @@ All 15 tools return pretty-printed JSON payloads with `network: "mainnet" | "tes
 | `estimate_order_slippage` | `coin: string`, `side: buy \| sell`, `size?: number` or `notionalUsd?: number`, `nSigFigs?: 2 \| 3 \| 4 \| 5` | Walks the live L2 book to estimate VWAP fill price, best bid and ask, spread in bps, slippage versus mid in bps, price impact versus the best price, levels walked, and base tier maker and taker fees. |
 | `get_top_funding_rates` | `limit?: 1..50` (default `10`), `minDayNotionalVolumeUsd?: number`, `minOpenInterestUsd?: number`, `dex?: string` | Highest positive and most negative live hourly and annualised funding rates across the default DEX and all HIP-3 DEXs, with mark price, open interest, and 24h notional volume. |
 | `get_order_book_imbalance` | `coin: string`, `depth?: 1..20` (default `10`), `bandBps?: number`, `nSigFigs?: 2 \| 3 \| 4 \| 5` | Resting bid and ask depth in coin units and USD, imbalance ratio from -1 to 1, spread in bps, and optional imbalance within a price band around the mid. |
+| `get_spot_markets` | `search?`, `quote?`, `limit?: 1..100`, `offset?` | Paginated Spot markets with readable pairs, token IDs, prices, volume and supply. |
+| `get_vault_details` | `vaultAddress: 0x...`, `user?: 0x...`, `followersLimit?: 0..50` | Public vault details, followers, default perpetual DEX positions and portfolio values. |
+| `get_vaults_and_staking` | `user: 0x...`, `limit?: 0..100` | Public vault deposits, led vaults, HYPE staking, validator delegations and staking history. |
+| `get_subaccounts` | `user: 0x...`, `limit?: 1..50`, `offset?` | Paginated subaccounts with Spot balances and perpetual positions on every DEX. |
 
 
 ### Coin names
@@ -882,6 +886,14 @@ Example call: `{ "coin": "BTC", "depth": 10, "bandBps": 5 }`
 
 The example output above was captured from live Hyperliquid mainnet snapshots on 27 December 2026 at about 12:54 UK and changes with the market.
 
+## Spot markets, vaults, staking and subaccounts
+
+Call `get_spot_markets` with `{"search": "HYPE", "quote": "USDC"}` to find Spot pairs with readable names. Use the returned `coin` or `pair` with the order book, candle and trade tools.
+
+Call `get_vault_details` with `{"vaultAddress": "0xdfc24b077bc1425ad1dea75bcb6f8158e10df303"}` to inspect HLP. Its positions cover the default perpetual DEX. Use `get_portfolio` for earlier portfolio values. See the [Hyperliquid SDK documentation](https://docs.siebly.com/hyperliquid/) for the underlying SDK methods.
+
+Call `get_vaults_and_staking` and `get_subaccounts` with a public account address to read vault and staking holdings and the state of each subaccount. These tools are available from this repository's current source; the published npm release may not yet include them.
+
 ## Example prompts
 
 Once connected in Claude Desktop, Cursor, or VS Code, try prompts like:
@@ -922,7 +934,7 @@ npm run build
 npm run smoke
 ```
 
-`npm run example:hip3-and-symbols` runs the spot and HIP-3 walkthrough in [`examples/hip3-and-symbols.ts`](./examples/hip3-and-symbols.ts). `npm run smoke` runs [`examples/mcp-client-demo.mjs`](./examples/mcp-client-demo.mjs), which spawns `dist/index.js` over real MCP stdio JSON-RPC using `@modelcontextprotocol/sdk/client`, checks that all 15 tools are listed, and exercises live read-only mainnet queries without any API keys.
+`npm run example:hip3-and-symbols` runs the spot and HIP-3 walkthrough in [`examples/hip3-and-symbols.ts`](./examples/hip3-and-symbols.ts). `npm run smoke` runs [`examples/mcp-client-demo.mjs`](./examples/mcp-client-demo.mjs), which spawns `dist/index.js` over real MCP stdio JSON-RPC using `@modelcontextprotocol/sdk/client`, checks that all 19 tools are listed, and exercises live read-only mainnet queries without any API keys.
 
 ## Troubleshooting and FAQ
 
@@ -943,7 +955,7 @@ npm run smoke
 
 ### FAQ
 
-**Do I need an API key or wallet?** No. All 15 tools read public info endpoints, and account tools only need a public `0x` address.
+**Do I need an API key or wallet?** No. All 19 tools read public info endpoints, and account tools only need a public `0x` address.
 
 **Can this server place orders or move funds?** No. It has no signing code and no exchange action calls. `estimate_order_slippage` only walks the public order book.
 
