@@ -107,6 +107,25 @@ Add to `.cursor/mcp.json` (also saved in [`examples/cursor-mcp.json`](./examples
 }
 ```
 
+### Kiro
+
+[![Add to Kiro](https://kiro.dev/images/add-to-kiro.svg)](https://kiro.dev/launch/mcp/add?name=hyperliquid&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22hyperliquid-api-mcp%22%5D%2C%22disabled%22%3Afalse%2C%22autoApprove%22%3A%5B%5D%7D)
+
+Or add the server to `~/.kiro/settings/mcp.json` (all projects) or `.kiro/settings/mcp.json` (one project):
+
+```json
+{
+  "mcpServers": {
+    "hyperliquid": {
+      "command": "npx",
+      "args": ["-y", "hyperliquid-api-mcp"],
+      "disabled": false,
+      "autoApprove": []
+    }
+  }
+}
+```
+
 ### VS Code
 
 Add to `.vscode/mcp.json` (also saved in [`examples/vscode-mcp.json`](./examples/vscode-mcp.json)):
@@ -965,6 +984,11 @@ The [Glama MCP server listing for hyperliquid-api-mcp](https://glama.ai/mcp/serv
 - Full docs portal: [`docs.siebly.com`](https://docs.siebly.com/)
 - Siebly sites: [`siebly.io`](https://siebly.io) and [`siebly.com`](https://siebly.com)
 - Multi-exchange MCP server (all 10 Siebly SDKs): [`harbourlark/crypto-exchange-mcp-server`](https://github.com/harbourlark/crypto-exchange-mcp-server)
+
+## Support and privacy
+
+- Support: open an issue at https://github.com/harbourlark/hyperliquid-api-mcp/issues or visit [Siebly support](https://siebly.io/support).
+- Privacy Policy: [https://siebly.com/privacy/](https://siebly.com/privacy/)
 
 ## Licence
 
