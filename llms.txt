@@ -60,3 +60,10 @@ Public market data requires no API keys. Whenever authenticated exchange API key
 - get_prediction_market_details: prediction market order book, recent trades, related outcomes or settlement.
 - get_prediction_market_account: public account prediction market holdings and open orders.
 - get_twap_history: public account TWAP orders, execution progress and recent slice fills.
+
+## Order history, tokens and lending
+
+- get_order_history: public account order history with the latest status of each order.
+- get_order_details: one order and its fills by order ID or client order ID.
+- get_token_details: Spot token supply, market capitalisation and trading pairs.
+- get_lending: lending reserves, interest rates and optional public account positions.

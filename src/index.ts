@@ -13,6 +13,7 @@ import {
 import { z } from "zod";
 import { estimateSlippage, rankFundingRates, orderBookImbalance } from "./analytics.js";
 import { fetchFundingHistory } from "./funding.js";
+import { lending, orderDetails, orderHistory, tokenDetails } from "./orders-tokens.js";
 import { inspectPredictionMarket, listPredictionMarkets, predictionAccount, twapHistory } from "./predictions.js";
 import { inspectHoldings, inspectVault, listSpotMarkets, listSubaccounts } from "./holdings.js";
 import {
@@ -798,6 +799,84 @@ server.tool(
     try {
       const resolved = coin === undefined ? undefined : (await directory.resolveCoin(coin)).coin;
       return jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...await twapHistory(client, user, { coin: resolved, limit, offset }) });
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+const detailLimit = z.number().int().min(1).max(50).optional();
+
+server.tool(
+  "get_order_history",
+  "Get a public Hyperliquid account's recent order history, including filled, cancelled and open orders. Returns the latest status of each order with market, status and side filters. Covers the latest 2,000 order status changes.",
+  {
+    user: evmAddressSchema.describe("Public 0x account address"),
+    coin: z.string().min(1).optional().describe("Optional market filter, e.g. BTC, HYPE/USDC or xyz:NVDA"),
+    status: z.string().min(1).optional().describe("Optional status filter, e.g. filled, canceled, open or triggered"),
+    side: z.enum(["buy", "sell"]).optional().describe("Optional order side"),
+    limit: detailLimit.describe("Maximum orders to return (default 20)"),
+    offset: z.number().int().min(0).optional().describe("Number of orders to skip (default 0)")
+  },
+  READ_ONLY_ANNOTATIONS,
+  async ({ user, coin, status, side, limit = 20, offset = 0 }) => {
+    try {
+      const resolved = coin === undefined ? undefined : (await directory.resolveCoin(coin)).coin;
+      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...await orderHistory(client, user, { coin: resolved, status, side, limit, offset }) });
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+server.tool(
+  "get_order_details",
+  "Look up one Hyperliquid order for a public account by numeric order ID or client order ID. Returns the order, its current status and its recent fills with the average fill price.",
+  {
+    user: evmAddressSchema.describe("Public 0x account address"),
+    orderId: z.union([
+      z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+      z.string().regex(/^([0-9]+|0x[0-9a-fA-F]{32})$/, "Expected a numeric order ID or a client order ID")
+    ]).describe("Numeric order ID or client order ID (0x followed by 32 hex characters)")
+  },
+  READ_ONLY_ANNOTATIONS,
+  async ({ user, orderId }) => {
+    try {
+      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...await orderDetails(client, user, orderId) });
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+server.tool(
+  "get_token_details",
+  "Get Hyperliquid Spot token details by token name, token ID or Spot pair: supply, market capitalisation, price change, deployer, HyperEVM contract, trading pairs and non-circulating balances.",
+  {
+    token: z.string().min(1).describe("Token name, token ID or Spot pair, e.g. HYPE, USDC or HYPE/USDC")
+  },
+  READ_ONLY_ANNOTATIONS,
+  async ({ token }) => {
+    try {
+      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...await tokenDetails(client, token) });
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+server.tool(
+  "get_lending",
+  "Get Hyperliquid lending reserves with supplied and borrowed amounts, yearly interest rates, utilisation and loan-to-value limits. Optionally include a public account's lending and borrowing positions, health and interest history.",
+  {
+    token: z.string().min(1).optional().describe("Optional token name or token ID, e.g. USDC or HYPE"),
+    user: evmAddressSchema.optional().describe("Optional public 0x account address"),
+    interestDays: z.number().int().min(0).max(30).optional().describe("Days of account interest history, 0 to omit (default 7)")
+  },
+  READ_ONLY_ANNOTATIONS,
+  async ({ token, user, interestDays = 7 }) => {
+    try {
+      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...await lending(client, { token, user, interestDays }) });
     } catch (err) {
       return errorResult(err);
     }

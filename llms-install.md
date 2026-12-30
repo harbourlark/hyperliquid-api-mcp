@@ -63,7 +63,7 @@ Then configure the MCP client with:
 }
 ```
 
-## Available tools (23 read-only tools)
+## Available tools (27 read-only tools)
 
 1. `get_all_mids` (optional `coins`, optional HIP-3 `dex`)
 2. `get_order_book` (`coin`, optional `depth` 1..20, optional `nSigFigs`)
@@ -88,11 +88,15 @@ Then configure the MCP client with:
 21. `get_prediction_market_details` (`outcome`, optional `depth`)
 22. `get_prediction_market_account` (`user`, optional `limit`, `offset`)
 23. `get_twap_history` (`user`, optional `coin`, `limit`, `offset`)
+24. `get_order_history` (`user`, optional `coin`, `status`, `side`, `limit`, `offset`)
+25. `get_order_details` (`user`, `orderId`)
+26. `get_token_details` (`token`)
+27. `get_lending` (optional `token`, `user`, `interestDays`)
 
 ## Verification
 
 1. Call `get_all_mids` with `{ "coins": ["BTC", "ETH", "HYPE"] }` and confirm a JSON payload returns with `network: "mainnet"` (or `"testnet"`).
-2. For local clones, run `npm run typecheck && npm run smoke` to exercise all 23 tools over live MCP stdio JSON-RPC.
+2. For local clones, run `npm run typecheck && npm run smoke` to exercise all 27 tools over live MCP stdio JSON-RPC.
 
 ## Security note
 

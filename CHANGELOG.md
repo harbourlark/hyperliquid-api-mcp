@@ -4,6 +4,8 @@ All notable changes to `hyperliquid-api-mcp` are documented here.
 
 ## Unreleased
 
+- Added read-only `get_order_history`, `get_order_details`, `get_token_details` and `get_lending` tools.
+
 - Added read-only `get_prediction_markets`, `get_prediction_market_details`, `get_prediction_market_account` and `get_twap_history` tools.
 
 - Added read-only `get_spot_markets`, `get_vault_details`, `get_vaults_and_staking` and `get_subaccounts` tools for Spot discovery, vaults, HYPE staking and subaccounts across all perpetual DEXs.
