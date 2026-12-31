@@ -170,7 +170,7 @@ npx @modelcontextprotocol/inspector npx -y hyperliquid-api-mcp
 
 ## Tools reference
 
-All 30 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
+All 31 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
@@ -204,6 +204,7 @@ All 30 tools return pretty-printed JSON payloads with `network: "mainnet" | "tes
 | `compare_candles` | `coins`, optional interval and hours | Compare closed candles across up to 10 markets: price changes, volume, volatility, drawdown and correlation. |
 | `get_validators` | optional search, user, status, period, sort, maxCommissionPct, limit, offset | Compare Hyperliquid validators by stake, uptime, predicted staking APR and commission, with optional public account delegations. |
 | `get_technical_indicators` | `coins`, optional `intervals`, `history`: 0..20 | SMA, EMA, RSI, MACD, Bollinger Bands, ATR and relative volume from closed candles across multiple timeframes. |
+| `watch_live_markets` | `coins`, optional `durationSeconds`: 1..30, `channels`, `interval`, `minTradeNotional`, `limit` | Capture live WebSocket data for up to 5 markets: trade flow, top taker wallets, spreads, order book depth, funding, open interest and candles. |
 
 
 ### Coin names
@@ -927,6 +928,14 @@ Call `get_technical_indicators` with `{"coins": ["BTC", "HYPE/USDC"], "intervals
 
 RSI and ATR use Wilder smoothing over 14 periods. MACD uses 12 and 26 period exponential moving averages with a 9 period signal line. Bollinger Bands use a 20 period simple moving average and two population standard deviations. Relative volume compares the latest candle with the average volume of the previous 20 candles. This tool is available from the current source; the published npm release may not yet include it.
 
+## Watch live Hyperliquid markets over WebSocket
+
+Call `watch_live_markets` with `{"coins": ["BTC", "HYPE/USDC", "xyz:NVDA"], "durationSeconds": 10, "minTradeNotional": 10000}` to monitor three markets for ten seconds. It opens one public WebSocket connection using `WebsocketClient` from `@siebly/hyperliquid-api` and closes it when the capture finishes or is cancelled. No API key or wallet is needed. The tool uses the same mainnet or testnet setting as the rest of the server.
+
+By default, the tool subscribes to `trades`, `bbo`, `l2Book`, `activeAssetCtx` and `candle`. Pass `channels` to select a subset. The first trades message for each market contains recent trades from before the subscription; the tool reports that message as `initialSnapshot` and excludes it from the trade statistics. Buy and sell sides refer to the taker. Notional values are price multiplied by size in the market's quote currency, so compare them only between markets with the same quote currency. Average spreads are calculated across received best bid and offer updates.
+
+Duplicate market aliases are merged. Unknown markets are listed in `failedMarkets` without discarding the other markets. `channelsWithoutData` lists selected channels that sent no messages, which can happen in quiet markets. Up to two captures can run at once. See the [Hyperliquid SDK documentation](https://docs.siebly.com/hyperliquid/) and [Siebly Hyperliquid SDK](https://siebly.io/sdk/hyperliquid/). This tool is available from the current source; the published npm release may not yet include it.
+
 ## Example prompts
 
 Once connected in Claude Desktop, Cursor, or VS Code, try prompts like:
@@ -988,7 +997,7 @@ npm run smoke
 
 ### FAQ
 
-**Do I need an API key or wallet?** No. All 30 tools read public info endpoints, and account tools only need a public `0x` address.
+**Do I need an API key or wallet?** No. All 31 tools read public info endpoints, and account tools only need a public `0x` address.
 
 **Can this server place orders or move funds?** No. It has no signing code and no exchange action calls. `estimate_order_slippage` only walks the public order book.
 

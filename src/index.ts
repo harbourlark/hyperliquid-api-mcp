@@ -15,6 +15,7 @@ import { estimateSlippage, rankFundingRates, orderBookImbalance } from "./analyt
 import { fetchFundingHistory } from "./funding.js";
 import { compareCandles } from "./candle-comparison.js";
 import { getTechnicalIndicators } from "./indicators.js";
+import { LIVE_CHANNELS, watchLiveMarkets } from "./live-markets.js";
 import { listValidators } from "./validators.js";
 import { lending, orderDetails, orderHistory, tokenDetails } from "./orders-tokens.js";
 import { inspectPredictionMarket, listPredictionMarkets, predictionAccount, twapHistory } from "./predictions.js";
@@ -939,6 +940,34 @@ server.tool(
   async ({ coins, intervals = ["1h", "4h"], history = 0 }) => {
     try {
       return jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...await getTechnicalIndicators(client, coins, resolveLiveCoin, intervals, history) });
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+server.tool(
+  "watch_live_markets",
+  "Capture a bounded sample of live Hyperliquid WebSocket data for up to 5 perpetual, Spot or HIP-3 markets over 1 to 30 seconds. Summarises buyer and seller initiated trades, largest trades, top taker wallets, bid and ask spreads, order book depth, funding, open interest and live candles. The connection closes when the capture ends. The initial snapshot of recent trades is reported separately and excluded from trade statistics.",
+  {
+    coins: z.array(z.string().min(1)).min(1).max(5).describe("Coin symbols, e.g. BTC, HYPE/USDC, xyz:NVDA"),
+    durationSeconds: z.number().int().min(1).max(30).optional().describe("Capture duration in seconds, including connection time (default 5)"),
+    channels: z.array(z.enum(LIVE_CHANNELS)).min(1).max(5).optional().describe("WebSocket channels (default: all channels)"),
+    interval: z.enum(CANDLE_INTERVALS).optional().describe("Live candle interval (default 1m)"),
+    minTradeNotional: z.number().min(0).optional().describe("Minimum price multiplied by size for trades included in largestTrades; does not filter other statistics"),
+    limit: z.number().int().min(1).max(20).optional().describe("Maximum largest trades and top taker wallets per market (default 5)")
+  },
+  { ...READ_ONLY_ANNOTATIONS, idempotentHint: false },
+  async ({ coins, durationSeconds = 5, channels, interval = "1m", minTradeNotional, limit = 5 }, extra) => {
+    try {
+      const data = await watchLiveMarkets(coins, resolveLiveCoin, {
+        durationSeconds,
+        channels: channels ?? LIVE_CHANNELS,
+        interval,
+        ...(minTradeNotional !== undefined ? { minTradeNotional } : {}),
+        limit
+      }, { testnet: isTestnet, signal: extra.signal });
+      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...data });
     } catch (err) {
       return errorResult(err);
     }

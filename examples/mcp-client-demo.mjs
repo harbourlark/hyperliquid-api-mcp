@@ -36,8 +36,8 @@ async function main() {
   try {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name);
-    if (names.length !== 30) {
-      throw new Error(`Expected 30 tools, got ${names.length}: ${names.join(", ")}`);
+    if (names.length !== 31) {
+      throw new Error(`Expected 31 tools, got ${names.length}: ${names.join(", ")}`);
     }
     console.log(`[PASS] listTools: ${names.length} tools registered (${names.join(", ")})`);
 
@@ -125,6 +125,12 @@ async function main() {
       "get_technical_indicators"
     );
     console.log("[PASS] get_technical_indicators: " + indicators.results.map((r) => r.interval + " RSI " + r.latest.rsi14).join(", "));
+
+    const live = parseJsonToolResult(
+      await client.callTool({ name: "watch_live_markets", arguments: { coins: ["BTC", "HYPE/USDC"], durationSeconds: 2 } }),
+      "watch_live_markets"
+    );
+    console.log("[PASS] watch_live_markets: " + live.markets.map((m) => m.coin + " " + m.trades.count + " live trades").join(", "));
 
     console.log("All live MCP stdio smoke checks passed.");
   } finally {
