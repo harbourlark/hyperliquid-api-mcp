@@ -4,6 +4,8 @@ All notable changes to `hyperliquid-api-mcp` are documented here.
 
 ## Unreleased
 
+- Added read-only `get_technical_indicators` tool for multi-timeframe RSI, MACD, moving averages, Bollinger Bands, ATR and relative volume.
+
 - Added read-only `get_validators` tool for comparing Hyperliquid validators and matching public staking delegations.
 
 - Added read-only `compare_candles` tool for comparing closed candles across multiple markets.

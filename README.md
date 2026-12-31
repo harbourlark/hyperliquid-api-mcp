@@ -170,7 +170,7 @@ npx @modelcontextprotocol/inspector npx -y hyperliquid-api-mcp
 
 ## Tools reference
 
-All 29 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
+All 30 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
@@ -203,6 +203,7 @@ All 29 tools return pretty-printed JSON payloads with `network: "mainnet" | "tes
 | `get_lending` | `token?`, `user?: 0x...`, `interestDays?: 0..30` | Lending reserves and interest rates, with optional public account positions and interest history. |
 | `compare_candles` | `coins`, optional interval and hours | Compare closed candles across up to 10 markets: price changes, volume, volatility, drawdown and correlation. |
 | `get_validators` | optional search, user, status, period, sort, maxCommissionPct, limit, offset | Compare Hyperliquid validators by stake, uptime, predicted staking APR and commission, with optional public account delegations. |
+| `get_technical_indicators` | `coins`, optional `intervals`, `history`: 0..20 | SMA, EMA, RSI, MACD, Bollinger Bands, ATR and relative volume from closed candles across multiple timeframes. |
 
 
 ### Coin names
@@ -920,6 +921,12 @@ Call `compare_candles` with `{"coins": ["BTC", "ETH", "HYPE/USDC"], "interval": 
 
 Call `get_validators` with `{"sort": "uptime", "period": "month", "limit": 10}` to compare active Hyperliquid validators. Add a public `user` address to see which validators that account delegates to. Further reading: [Hyperliquid SDK documentation](https://docs.siebly.com/hyperliquid/) and [Siebly Hyperliquid SDK](https://siebly.com/sdk/hyperliquid/). This tool is available from the current source; the published npm release may not yet include it.
 
+## Calculate technical indicators across timeframes
+
+Call `get_technical_indicators` with `{"coins": ["BTC", "HYPE/USDC"], "intervals": ["15m", "1h", "4h"], "history": 3}` to calculate indicators for two markets on three timeframes. The tool uses up to 500 closed candles per market and interval. `null` means there is not enough continuous data, or the Bollinger bands have zero width when calculating percentage B. If candles are missing, calculations restart after the last gap. `history` contains the values preceding `latest`, oldest first.
+
+RSI and ATR use Wilder smoothing over 14 periods. MACD uses 12 and 26 period exponential moving averages with a 9 period signal line. Bollinger Bands use a 20 period simple moving average and two population standard deviations. Relative volume compares the latest candle with the average volume of the previous 20 candles. This tool is available from the current source; the published npm release may not yet include it.
+
 ## Example prompts
 
 Once connected in Claude Desktop, Cursor, or VS Code, try prompts like:
@@ -981,7 +988,7 @@ npm run smoke
 
 ### FAQ
 
-**Do I need an API key or wallet?** No. All 29 tools read public info endpoints, and account tools only need a public `0x` address.
+**Do I need an API key or wallet?** No. All 30 tools read public info endpoints, and account tools only need a public `0x` address.
 
 **Can this server place orders or move funds?** No. It has no signing code and no exchange action calls. `estimate_order_slippage` only walks the public order book.
 

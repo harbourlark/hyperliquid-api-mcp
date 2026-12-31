@@ -14,6 +14,7 @@ import { z } from "zod";
 import { estimateSlippage, rankFundingRates, orderBookImbalance } from "./analytics.js";
 import { fetchFundingHistory } from "./funding.js";
 import { compareCandles } from "./candle-comparison.js";
+import { getTechnicalIndicators } from "./indicators.js";
 import { listValidators } from "./validators.js";
 import { lending, orderDetails, orderHistory, tokenDetails } from "./orders-tokens.js";
 import { inspectPredictionMarket, listPredictionMarkets, predictionAccount, twapHistory } from "./predictions.js";
@@ -920,6 +921,24 @@ server.tool(
   async (args) => {
     try {
       return jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...await listValidators(client, args) });
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+server.tool(
+  "get_technical_indicators",
+  "Calculate technical indicators from closed Hyperliquid candles for perpetual, Spot or HIP-3 markets across up to 5 timeframes. Returns SMA, EMA, RSI, MACD, Bollinger Bands, ATR and relative volume, with optional recent history. Indicators with insufficient data are null.",
+  {
+    coins: z.array(z.string().min(1)).min(1).max(5).describe("Coin symbols, e.g. BTC, HYPE/USDC, xyz:NVDA"),
+    intervals: z.array(z.enum(["5m", "15m", "1h", "4h", "1d"])).min(1).max(5).optional().describe("Candle intervals (default 1h and 4h). At most 15 market and interval combinations."),
+    history: z.number().int().min(0).max(20).optional().describe("Number of previous indicator values to include before the latest value, oldest first (default 0)")
+  },
+  READ_ONLY_ANNOTATIONS,
+  async ({ coins, intervals = ["1h", "4h"], history = 0 }) => {
+    try {
+      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...await getTechnicalIndicators(client, coins, resolveLiveCoin, intervals, history) });
     } catch (err) {
       return errorResult(err);
     }

@@ -69,3 +69,4 @@ Public market data requires no API keys. Whenever authenticated exchange API key
 - get_lending: lending reserves, interest rates and optional public account positions.
 - compare_candles: compare closed candle price changes, volume, volatility, drawdowns and correlations across up to 10 markets.
 - get_validators: compare Hyperliquid validators by stake, uptime, predicted APR and commission, optionally including a public account's staking delegations.
+- get_technical_indicators: SMA, EMA, RSI, MACD, Bollinger Bands, ATR and relative volume across multiple timeframes.

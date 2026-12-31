@@ -36,8 +36,8 @@ async function main() {
   try {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name);
-    if (names.length !== 28) {
-      throw new Error(`Expected 28 tools, got ${names.length}: ${names.join(", ")}`);
+    if (names.length !== 30) {
+      throw new Error(`Expected 30 tools, got ${names.length}: ${names.join(", ")}`);
     }
     console.log(`[PASS] listTools: ${names.length} tools registered (${names.join(", ")})`);
 
@@ -119,6 +119,12 @@ async function main() {
       "get_account_history"
     );
     console.log("[PASS] get_account_history (HLP vault): " + history.matchingCount + " ledger events, complete=" + history.complete);
+
+    const indicators = parseJsonToolResult(
+      await client.callTool({ name: "get_technical_indicators", arguments: { coins: ["BTC"], intervals: ["1h", "4h"] } }),
+      "get_technical_indicators"
+    );
+    console.log("[PASS] get_technical_indicators: " + indicators.results.map((r) => r.interval + " RSI " + r.latest.rsi14).join(", "));
 
     console.log("All live MCP stdio smoke checks passed.");
   } finally {
