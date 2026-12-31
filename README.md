@@ -170,7 +170,7 @@ npx @modelcontextprotocol/inspector npx -y hyperliquid-api-mcp
 
 ## Tools reference
 
-All 28 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
+All 29 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
@@ -202,6 +202,7 @@ All 28 tools return pretty-printed JSON payloads with `network: "mainnet" | "tes
 | `get_token_details` | `token` | Spot token supply, market capitalisation, deployer, HyperEVM contract and trading pairs. |
 | `get_lending` | `token?`, `user?: 0x...`, `interestDays?: 0..30` | Lending reserves and interest rates, with optional public account positions and interest history. |
 | `compare_candles` | `coins`, optional interval and hours | Compare closed candles across up to 10 markets: price changes, volume, volatility, drawdown and correlation. |
+| `get_validators` | optional search, user, status, period, sort, maxCommissionPct, limit, offset | Compare Hyperliquid validators by stake, uptime, predicted staking APR and commission, with optional public account delegations. |
 
 
 ### Coin names
@@ -915,6 +916,10 @@ Call `get_order_history` with a public account address to see filled and cancell
 
 Call `compare_candles` with `{"coins": ["BTC", "ETH", "HYPE/USDC"], "interval": "1h", "hours": 168}` to compare a week of closed hourly candles. The current unfinished candle is excluded. Volatility and correlation use logarithmic returns between consecutive candle closes. Maximum drawdown is measured on closing prices, and approximate quote volume uses each candle volume multiplied by the average of its high, low and close. See the [crypto correlation API guide](https://docs.siebly.com/hyperliquid/guides/crypto-correlation-api.html) to build a similar comparison with the Siebly SDK.
 
+## Compare staking validators
+
+Call `get_validators` with `{"sort": "uptime", "period": "month", "limit": 10}` to compare active Hyperliquid validators. Add a public `user` address to see which validators that account delegates to. Further reading: [Hyperliquid SDK documentation](https://docs.siebly.com/hyperliquid/) and [Siebly Hyperliquid SDK](https://siebly.com/sdk/hyperliquid/). This tool is available from the current source; the published npm release may not yet include it.
+
 ## Example prompts
 
 Once connected in Claude Desktop, Cursor, or VS Code, try prompts like:
@@ -976,7 +981,7 @@ npm run smoke
 
 ### FAQ
 
-**Do I need an API key or wallet?** No. All 28 tools read public info endpoints, and account tools only need a public `0x` address.
+**Do I need an API key or wallet?** No. All 29 tools read public info endpoints, and account tools only need a public `0x` address.
 
 **Can this server place orders or move funds?** No. It has no signing code and no exchange action calls. `estimate_order_slippage` only walks the public order book.
 

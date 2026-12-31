@@ -4,6 +4,8 @@ All notable changes to `hyperliquid-api-mcp` are documented here.
 
 ## Unreleased
 
+- Added read-only `get_validators` tool for comparing Hyperliquid validators and matching public staking delegations.
+
 - Added read-only `compare_candles` tool for comparing closed candles across multiple markets.
 
 - Added read-only `get_order_history`, `get_order_details`, `get_token_details` and `get_lending` tools.

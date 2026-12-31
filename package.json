@@ -10,7 +10,7 @@
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
-    "test": "tsc -p tsconfig.test.json && node --test dist-test/analytics.test.js dist-test/funding.test.js",
+    "test": "tsc -p tsconfig.test.json && node --test dist-test/analytics.test.js dist-test/funding.test.js dist-test/validators.test.js",
     "start": "node dist/index.js",
     "smoke": "node examples/mcp-client-demo.mjs",
     "prepublishOnly": "npm run typecheck && npm test && npm run build",

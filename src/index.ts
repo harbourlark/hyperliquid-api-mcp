@@ -14,6 +14,7 @@ import { z } from "zod";
 import { estimateSlippage, rankFundingRates, orderBookImbalance } from "./analytics.js";
 import { fetchFundingHistory } from "./funding.js";
 import { compareCandles } from "./candle-comparison.js";
+import { listValidators } from "./validators.js";
 import { lending, orderDetails, orderHistory, tokenDetails } from "./orders-tokens.js";
 import { inspectPredictionMarket, listPredictionMarkets, predictionAccount, twapHistory } from "./predictions.js";
 import { inspectHoldings, inspectVault, listSpotMarkets, listSubaccounts } from "./holdings.js";
@@ -896,6 +897,29 @@ server.tool(
   async ({ coins, interval = "1h", hours = 24 }) => {
     try {
       return jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...await compareCandles(client, coins, resolveLiveCoin, interval, hours) });
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+server.tool(
+  "get_validators",
+  "List and compare public Hyperliquid validators by stake, uptime, predicted staking APR or commission. Filter by name, address or status. Optionally attach the staking delegations of a public account address. No API key or private key is required.",
+  {
+    search: z.string().min(1).max(100).optional().describe("Case-insensitive search by validator name, validator address or signing address"),
+    user: evmAddressSchema.optional().describe("Optional public account address whose staking delegations should be included"),
+    status: z.enum(["active", "inactive", "jailed", "all"]).optional().describe("Validator status filter (default active)"),
+    period: z.enum(["day", "week", "month"]).optional().describe("Period for uptime and predicted APR statistics (default week)"),
+    sort: z.enum(["stake", "uptime", "predictedApr", "commission"]).optional().describe("Sort order (default stake). Commission sorts lowest first; other options sort highest first."),
+    maxCommissionPct: z.number().min(0).max(100).optional().describe("Maximum validator commission as a percentage, e.g. 5 for 5%"),
+    limit: z.number().int().min(1).max(100).optional().describe("Maximum validators to return (default 20)"),
+    offset: z.number().int().min(0).optional().describe("Pagination offset (default 0); use nextOffset from the previous response")
+  },
+  READ_ONLY_ANNOTATIONS,
+  async (args) => {
+    try {
+      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...await listValidators(client, args) });
     } catch (err) {
       return errorResult(err);
     }
