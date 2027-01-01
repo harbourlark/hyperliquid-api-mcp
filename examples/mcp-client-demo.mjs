@@ -36,8 +36,8 @@ async function main() {
   try {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name);
-    if (names.length !== 33) {
-      throw new Error(`Expected 33 tools, got ${names.length}: ${names.join(", ")}`);
+    if (names.length !== 34) {
+      throw new Error(`Expected 34 tools, got ${names.length}: ${names.join(", ")}`);
     }
     console.log(`[PASS] listTools: ${names.length} tools registered (${names.join(", ")})`);
 
@@ -145,6 +145,13 @@ async function main() {
     );
     if (!access.accountRole) throw new Error("Expected an account role: " + JSON.stringify(access));
     console.log("[PASS] get_account_access: " + access.accountRole.role);
+
+    const search = parseJsonToolResult(
+      await client.callTool({ name: "search_markets", arguments: { query: "BTC", limit: 5, includeDescriptions: true } }),
+      "search_markets"
+    );
+    if (!search.markets?.some((m) => m.coin === "BTC")) throw new Error("Expected BTC in market search: " + JSON.stringify(search));
+    console.log("[PASS] search_markets: " + search.markets.map((m) => m.coin).join(", "));
 
     console.log("All live MCP stdio smoke checks passed.");
   } finally {

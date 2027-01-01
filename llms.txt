@@ -73,3 +73,4 @@ Public market data requires no API keys. Whenever authenticated exchange API key
 - watch_live_markets: capture 1 to 30 seconds of live WebSocket trades, quotes, order books, funding, open interest and candles for up to 5 markets.
 - get_market_specifications: get price and size precision, minimum orders, margin tiers and open interest caps, and preview rounded orders for up to 10 markets.
 - get_account_access: inspect a public account role, address-based request limits, API wallet expiry and multisig configuration.
+- search_markets: find perpetual markets by name, keyword or category across the default DEX and HIP-3 DEXs, with current market data.

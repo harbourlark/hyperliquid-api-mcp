@@ -18,6 +18,7 @@ import { getTechnicalIndicators } from "./indicators.js";
 import { LIVE_CHANNELS, watchLiveMarkets } from "./live-markets.js";
 import { listValidators } from "./validators.js";
 import { inspectAccountAccess } from "./account-access.js";
+import { searchMarkets } from "./market-search.js";
 import { ROUNDING_MODES, getMarketSpecifications } from "./market-specifications.js";
 import { lending, orderDetails, orderHistory, tokenDetails } from "./orders-tokens.js";
 import { inspectPredictionMarket, listPredictionMarkets, predictionAccount, twapHistory } from "./predictions.js";
@@ -1019,6 +1020,31 @@ server.tool(
   async (args) => {
     try {
       return jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...await inspectAccountAccess(client, args) });
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+server.tool(
+  "search_markets",
+  "Search Hyperliquid perpetual markets across the default DEX and HIP-3 DEXs by coin, display name or keyword. Filter by category, such as crypto, stocks, commodities, indices or FX. Returns live prices, 24h changes, volume, open interest and funding, with pagination and optional market descriptions. Read-only.",
+  {
+    query: z.string().trim().max(100).optional().describe("Search text matched against coin names, display names, categories and keywords"),
+    category: z.string().trim().min(1).max(50).optional().describe("Category filter, case insensitive; use uncategorised for markets without a reported category"),
+    dexs: z.array(z.string().max(50)).min(1).max(20).optional().describe("DEX names to search; use default for the main Hyperliquid DEX. Omit to search all DEXs"),
+    minVolume: z.number().min(0).optional().describe("Minimum 24h notional trading volume"),
+    includeDelisted: z.boolean().optional().describe("Include delisted markets (default false)"),
+    sort: z.enum(["relevance", "volume", "openInterest", "gainers", "losers", "name"]).optional().describe("Sort order; defaults to relevance when query is set, otherwise volume"),
+    limit: z.number().int().min(1).max(100).optional().describe("Number of markets to return (default 20)"),
+    offset: z.number().int().min(0).max(100000).optional().describe("Number of matching markets to skip (default 0)"),
+    includeDescriptions: z.boolean().optional().describe("Fetch descriptions for returned markets; requires limit of 10 or fewer")
+  },
+  READ_ONLY_ANNOTATIONS,
+  async (args) => {
+    try {
+      const query = args.includeDescriptions && args.limit === undefined ? { ...args, limit: 10 } : args;
+      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...await searchMarkets(client, query) });
     } catch (err) {
       return errorResult(err);
     }

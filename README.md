@@ -170,7 +170,7 @@ npx @modelcontextprotocol/inspector npx -y hyperliquid-api-mcp
 
 ## Tools reference
 
-All 33 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
+All 34 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
@@ -207,6 +207,7 @@ All 33 tools return pretty-printed JSON payloads with `network: "mainnet" | "tes
 | `watch_live_markets` | `coins`, optional `durationSeconds`: 1..30, `channels`, `interval`, `minTradeNotional`, `limit` | Capture live WebSocket data for up to 5 markets: trade flow, top taker wallets, spreads, order book depth, funding, open interest and candles. |
 | `get_market_specifications` | `markets`, optional `priceRounding`, `sizeRounding` | Get asset IDs, price and size increments, minimum orders, margin tiers and open interest caps for up to 10 markets, and preview rounded orders. |
 | `get_account_access` | `user`, optional `wallet`, `expiryWarningDays`: 1..90 | Inspect account role, request limits, API wallet expiry and multisig configuration. |
+| `search_markets` | optional `query`, `category`, `dexs`, `minVolume`, `includeDelisted`, `sort`, `limit`, `offset`, `includeDescriptions` | Find perpetual markets by name, keyword or category across the default DEX and HIP-3 DEXs, with current market data. |
 
 
 ### Coin names
@@ -949,6 +950,12 @@ Prices are rounded to the nearest valid value by default and sizes are rounded d
 Call `get_account_access` with a public account address in `user`, or an API wallet address to resolve its owning account. Add `wallet` with another public address to check whether that wallet is listed for the account.
 
 API wallets are marked active, expiring soon, expired, or without a reported expiry. The default warning period is seven days; change it with `expiryWarningDays`. Request limits are the address-based counts reported by Hyperliquid, with the surplus reported separately. If one section cannot be retrieved, the others are still returned and the failure appears in `warnings`. Use minimum permissions for trading credentials and strict IP whitelists where supported. Never pass a private key to this tool. See the [Hyperliquid SDK documentation](https://docs.siebly.com/hyperliquid/). This tool is available from the current source; the published npm release may not yet include it.
+
+## Search Hyperliquid perpetual markets by name and category
+
+Call `search_markets` with `{"category": "stocks", "sort": "volume", "limit": 10}` to list stock perpetual markets by 24h volume. Use `query` to search coin names, display names, categories and keywords. Restrict the search with `dexs`, for example `["default", "xyz"]`, or omit it to search every perpetual DEX.
+
+The response includes category counts, exact coin names for use with other tools, and `nextOffset` for the next page. Delisted markets are excluded unless `includeDelisted` is true. Set `includeDescriptions` to true with a `limit` of 10 or fewer to retrieve market descriptions. If an optional request or one DEX fails, the remaining data is returned with warnings. No API key or wallet is needed. See [Siebly](https://siebly.io/) and the [Hyperliquid SDK documentation](https://docs.siebly.com/hyperliquid/). This tool is available from the current source; the published npm release may not yet include it.
 
 ## Example prompts
 

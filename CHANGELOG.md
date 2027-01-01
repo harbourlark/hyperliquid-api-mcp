@@ -4,6 +4,8 @@ All notable changes to `hyperliquid-api-mcp` are documented here.
 
 ## Unreleased
 
+- Added read-only `search_markets` tool for discovering perpetual markets by name, keyword and category across the default DEX and HIP-3 DEXs.
+
 - Added read-only `get_account_access` tool for account roles, request limits, API wallet expiry and multisig configuration.
 
 - Added read-only `get_market_specifications` tool for market precision, margin tiers, open interest caps and exact decimal order previews.
