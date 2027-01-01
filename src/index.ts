@@ -19,6 +19,7 @@ import { LIVE_CHANNELS, watchLiveMarkets } from "./live-markets.js";
 import { listValidators } from "./validators.js";
 import { inspectAccountAccess } from "./account-access.js";
 import { searchMarkets } from "./market-search.js";
+import { inspectPerpDexs } from "./perp-dexs.js";
 import { ROUNDING_MODES, getMarketSpecifications } from "./market-specifications.js";
 import { lending, orderDetails, orderHistory, tokenDetails } from "./orders-tokens.js";
 import { inspectPredictionMarket, listPredictionMarkets, predictionAccount, twapHistory } from "./predictions.js";
@@ -1045,6 +1046,24 @@ server.tool(
     try {
       const query = args.includeDescriptions && args.limit === undefined ? { ...args, limit: 10 } : args;
       return jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...await searchMarkets(client, query) });
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+server.tool(
+  "get_perp_dexs",
+  "Inspect the default Hyperliquid perpetual DEX and HIP-3 DEXs: deployers, collateral tokens, active markets, open interest and limits, net deposits, 24h volume and exchange status. Read-only.",
+  {
+    dex: z.string().trim().min(1).max(50).optional().describe("One DEX name; use default for the main Hyperliquid DEX. Omit to list the default DEX followed by HIP-3 DEXs"),
+    limit: z.number().int().min(1).max(20).optional().describe("Maximum number of DEXs to return (default 10)"),
+    marketLimit: z.number().int().min(1).max(50).optional().describe("Number of top markets by open interest to return for each DEX (default 5)")
+  },
+  READ_ONLY_ANNOTATIONS,
+  async (args) => {
+    try {
+      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...await inspectPerpDexs(client, args) });
     } catch (err) {
       return errorResult(err);
     }

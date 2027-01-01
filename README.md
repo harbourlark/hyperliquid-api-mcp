@@ -170,7 +170,7 @@ npx @modelcontextprotocol/inspector npx -y hyperliquid-api-mcp
 
 ## Tools reference
 
-All 34 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
+All 35 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
@@ -208,6 +208,7 @@ All 34 tools return pretty-printed JSON payloads with `network: "mainnet" | "tes
 | `get_market_specifications` | `markets`, optional `priceRounding`, `sizeRounding` | Get asset IDs, price and size increments, minimum orders, margin tiers and open interest caps for up to 10 markets, and preview rounded orders. |
 | `get_account_access` | `user`, optional `wallet`, `expiryWarningDays`: 1..90 | Inspect account role, request limits, API wallet expiry and multisig configuration. |
 | `search_markets` | optional `query`, `category`, `dexs`, `minVolume`, `includeDelisted`, `sort`, `limit`, `offset`, `includeDescriptions` | Find perpetual markets by name, keyword or category across the default DEX and HIP-3 DEXs, with current market data. |
+| `get_perp_dexs` | optional `dex`, `limit`: 1..20, `marketLimit`: 1..50 | List perpetual DEXs with deployers, collateral, open interest limits, net deposits and exchange status. |
 
 
 ### Coin names
@@ -956,6 +957,10 @@ API wallets are marked active, expiring soon, expired, or without a reported exp
 Call `search_markets` with `{"category": "stocks", "sort": "volume", "limit": 10}` to list stock perpetual markets by 24h volume. Use `query` to search coin names, display names, categories and keywords. Restrict the search with `dexs`, for example `["default", "xyz"]`, or omit it to search every perpetual DEX.
 
 The response includes category counts, exact coin names for use with other tools, and `nextOffset` for the next page. Delisted markets are excluded unless `includeDelisted` is true. Set `includeDescriptions` to true with a `limit` of 10 or fewer to retrieve market descriptions. If an optional request or one DEX fails, the remaining data is returned with warnings. No API key or wallet is needed. See [Siebly](https://siebly.io/) and the [Hyperliquid SDK documentation](https://docs.siebly.com/hyperliquid/). This tool is available from the current source; the published npm release may not yet include it.
+
+## Inspect Hyperliquid perpetual DEXs and their limits
+
+Call `get_perp_dexs` with `{"dex": "xyz", "marketLimit": 10}` to read one HIP-3 DEX. Use `default` for the main Hyperliquid DEX, or omit `dex` to read the first DEXs in the order returned by Hyperliquid. Each DEX includes its deployer, collateral token, active and delisted market counts, open interest, 24h volume and net deposits. HIP-3 DEXs also report their open interest caps and maximum transfer notional. Each DEX reports values in its own collateral token, so totals are kept separate. If a request for one section fails, the tool returns the remaining data with warnings. This tool is read-only and needs no wallet. See [Siebly](https://siebly.com/) and the [Hyperliquid SDK documentation](https://docs.siebly.com/hyperliquid/). This tool is available from the current source; the published npm release may not yet include it.
 
 ## Example prompts
 
