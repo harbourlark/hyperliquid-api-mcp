@@ -101,6 +101,7 @@ Then configure the MCP client with:
 34. `search_markets` (optional `query`, `category`, `dexs`, `minVolume`, `includeDelisted`, `sort`, `limit`, `offset`, `includeDescriptions`)
 35. `get_perp_dexs` (optional `dex`, `limit`, `marketLimit`)
 36. `watch_live_accounts` (`users`, optional `durationSeconds`, `channels`, `coins`, `dexs`, `limit`, `stopOnActivity`, `includeInitialData`)
+37. `analyse_position_risk` (`users`, optional `dexs`, `scenarios`, `liquidationWarningPct`, `coins`, `sort`, `limit`, `offset`)
 
 ## Verification
 

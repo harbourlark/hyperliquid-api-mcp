@@ -36,8 +36,8 @@ async function main() {
   try {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name);
-    if (names.length !== 36) {
-      throw new Error(`Expected 36 tools, got ${names.length}: ${names.join(", ")}`);
+    if (names.length !== 37) {
+      throw new Error(`Expected 37 tools, got ${names.length}: ${names.join(", ")}`);
     }
     console.log(`[PASS] listTools: ${names.length} tools registered (${names.join(", ")})`);
 
@@ -166,6 +166,11 @@ async function main() {
     );
     if (!liveAccounts.accounts?.[0]?.positions) throw new Error("Expected live account positions: " + JSON.stringify(liveAccounts));
     console.log("[PASS] watch_live_accounts: " + liveAccounts.accounts[0].positions.dexs.length + " DEXs, " + liveAccounts.timeline.count + " live events");
+    const positionRisk = parseJsonToolResult(
+      await client.callTool({ name: "analyse_position_risk", arguments: { users: [HLP_VAULT_ADDRESS], dexs: ["default"], limit: 3 } }),
+      "analyse_position_risk"
+    );
+    console.log("[PASS] analyse_position_risk: " + positionRisk.positionSummary.total + " positions");
 
     console.log("All live MCP stdio smoke checks passed.");
   } finally {

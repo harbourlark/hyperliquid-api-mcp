@@ -20,6 +20,7 @@ import { listValidators } from "./validators.js";
 import { inspectAccountAccess } from "./account-access.js";
 import { searchMarkets } from "./market-search.js";
 import { inspectPerpDexs } from "./perp-dexs.js";
+import { analysePositionRisk } from "./position-risk.js";
 import { ACCOUNT_CHANNELS, watchLiveAccounts } from "./live-accounts.js";
 import { ROUNDING_MODES, getMarketSpecifications } from "./market-specifications.js";
 import { lending, orderDetails, orderHistory, tokenDetails } from "./orders-tokens.js";
@@ -1101,6 +1102,39 @@ server.tool(
         ...(args.dexs ? { dexs: args.dexs } : {})
       }, { testnet: isTestnet, signal: extra.signal });
       return jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...data });
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+const scenarioChangeSchema = z.number().min(-100).max(1000);
+const riskCoinSchema = z.string().trim().min(1).max(80);
+
+server.tool(
+  "analyse_position_risk",
+  "Analyse perpetual position risk for up to 3 public Hyperliquid accounts, subaccounts or vaults across the default and HIP-3 DEXs. Returns long and short exposure, effective leverage, maintenance margin, distance to liquidation, stop-loss and take-profit coverage, funding estimates and price-change scenarios. Read-only.",
+  {
+    users: z.array(evmAddressSchema).min(1).max(3).describe("Public 0x EVM addresses of accounts, subaccounts or vaults"),
+    dexs: z.array(z.string().trim().min(1).max(50)).min(1).max(20).optional().describe("Perpetual DEXs to check; use default for the main DEX. Omit to check the default DEX and every HIP-3 DEX"),
+    scenarios: z.array(z.object({
+      name: z.string().trim().min(1).max(100).optional(),
+      defaultChangePct: scenarioChangeSchema.optional().describe("Percentage price change for markets without a specific change, from -100 to 1000. Defaults to 0 when coinChanges is set"),
+      coinChanges: z.array(z.object({
+        coin: riskCoinSchema,
+        changePct: scenarioChangeSchema
+      })).min(1).max(20).optional().describe("Percentage price changes for individual perpetual markets, overriding defaultChangePct")
+    })).max(10).optional().describe("Up to 10 custom price scenarios. Omit for market-wide changes of -20%, -10%, -5%, 5%, 10% and 20%; pass an empty array to skip scenarios"),
+    liquidationWarningPct: z.number().gt(0).max(100).optional().describe("Flag positions within this percentage of their liquidation price (default 5)"),
+    coins: z.array(riskCoinSchema).min(1).max(20).optional().describe("Filter displayed positions and market exposure only; account summaries and scenarios still include all positions"),
+    sort: z.enum(["liquidation", "size"]).optional().describe("Sort displayed positions by proximity to liquidation (default) or by notional size"),
+    limit: z.number().int().min(0).max(100).optional().describe("Maximum displayed positions (default 20); 0 omits the position list"),
+    offset: z.number().int().min(0).optional().describe("Number of displayed positions to skip; use nextOffset for the next page")
+  },
+  READ_ONLY_ANNOTATIONS,
+  async (args) => {
+    try {
+      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...await analysePositionRisk(client, args) });
     } catch (err) {
       return errorResult(err);
     }

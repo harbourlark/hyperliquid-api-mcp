@@ -4,6 +4,8 @@ All notable changes to `hyperliquid-api-mcp` are documented here.
 
 ## Unreleased
 
+- Added read-only `analyse_position_risk` tool for exposure, maintenance margin, liquidation distance, protective order coverage, funding estimates and custom price-change scenarios across the default and HIP-3 DEXs.
+
 - Added read-only `watch_live_accounts` tool for monitoring up to five public accounts over WebSocket, with position, fill, order, Spot balance, funding, ledger and TWAP updates.
 
 - Added read-only `get_perp_dexs` tool for perpetual DEX deployers, collateral tokens, open interest limits and net deposits.

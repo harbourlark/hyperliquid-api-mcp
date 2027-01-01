@@ -170,7 +170,7 @@ npx @modelcontextprotocol/inspector npx -y hyperliquid-api-mcp
 
 ## Tools reference
 
-All 36 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
+All 37 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
@@ -210,6 +210,7 @@ All 36 tools return pretty-printed JSON payloads with `network: "mainnet" | "tes
 | `search_markets` | optional `query`, `category`, `dexs`, `minVolume`, `includeDelisted`, `sort`, `limit`, `offset`, `includeDescriptions` | Find perpetual markets by name, keyword or category across the default DEX and HIP-3 DEXs, with current market data. |
 | `get_perp_dexs` | optional `dex`, `limit`: 1..20, `marketLimit`: 1..50 | List perpetual DEXs with deployers, collateral, open interest limits, net deposits and exchange status. |
 | `watch_live_accounts` | `users`, optional `durationSeconds`: 1..30, `channels`, `coins`, `dexs`, `limit`: 1..50, `stopOnActivity`, `includeInitialData` | Monitor live positions, fills, orders, Spot balances, funding, ledger entries and TWAPs for up to 5 public accounts. |
+| `analyse_position_risk` | `users`, optional `dexs`, `scenarios`, `liquidationWarningPct`, `coins`, `sort`, `limit`: 0..100, `offset` | Analyse exposure, maintenance margin, liquidation distance, protective orders, funding and price-change scenarios for up to 3 public accounts. |
 
 
 ### Coin names
@@ -974,6 +975,44 @@ Hyperliquid sends recent history when a subscription starts. This history is exc
 Use `coins` to filter markets, such as `["BTC", "HYPE/USDC", "xyz:NVDA"]`, and `dexs` for up to three DEXs, using `default` for the main DEX. Without a DEX filter, positions, fills, funding and order history cover every DEX, while current open orders and active TWAPs cover the default DEX. Spot balances and account-wide ledger entries ignore the market filter. They are included only when there is no DEX filter or when `default` is selected.
 
 Set `stopOnActivity` to `true` to return when the first matching live event arrives. If no event arrives, the tool returns at the end of the capture duration. The connection closes when the capture ends, fails or is cancelled. Up to two account captures can run at once. Only public addresses are needed; never pass a private key. See the [Hyperliquid SDK documentation](https://docs.siebly.com/hyperliquid/) and [Siebly](https://siebly.io/). This tool is available from the current source; the published npm release may not yet include it.
+
+## Analyse Hyperliquid liquidation risk and price scenarios
+
+`analyse_position_risk` reads perpetual positions on the default DEX and every HIP-3 DEX for up to three public accounts, subaccounts or vaults. It reports long and short exposure, effective leverage, estimated 24-hour funding costs and the distance from each position to its exchange-reported liquidation price. Totals are grouped by collateral token. Use `dexs` to check selected DEXs only, for example `["default"]`; this reduces the number of requests on Testnet, which has many HIP-3 DEXs.
+
+```json
+{
+  "users": [
+    "0xdfc24b077bc1425ad1dea75bcb6f8158e10df303"
+  ],
+  "scenarios": [
+    {
+      "name": "Market decline",
+      "defaultChangePct": -15
+    },
+    {
+      "name": "BTC decline, ETH rise",
+      "coinChanges": [
+        {
+          "coin": "BTC",
+          "changePct": -10
+        },
+        {
+          "coin": "ETH",
+          "changePct": 5
+        }
+      ]
+    }
+  ],
+  "liquidationWarningPct": 10
+}
+```
+
+Without `scenarios`, the tool tests market-wide price changes of -20%, -10%, -5%, 5%, 10% and 20%. Pass an empty array to skip scenarios. Each custom scenario can set `defaultChangePct`, `coinChanges` or both. Coin-specific changes override the default; other markets remain unchanged if no default is given. The tool recalculates equity and tiered maintenance margin separately for cross positions on each DEX and for each isolated position. Scenarios do not simulate order execution, slippage or future funding.
+
+The tool also lists active stop-loss and take-profit orders and calculates how much of each position they cover. Stop-loss orders that trigger only at or beyond the liquidation price are flagged and excluded from stop-loss coverage. Positions are sorted by proximity to liquidation unless `sort` is `size`. Use `coins` to filter the displayed positions; account summaries and scenarios still include every position.
+
+If a request fails, `complete` is `false` and `warnings` describes the missing data. Unified accounts and portfolio margin accounts can use additional collateral that these estimates do not include. The tool only reads public data and does not place or change orders. It uses the [`@siebly/hyperliquid-api`](https://github.com/sieblyio/hyperliquid-api) SDK; see the [Hyperliquid SDK documentation](https://docs.siebly.com/hyperliquid/). This tool is available from the current source; the published npm release may not yet include it.
 
 ## Example prompts
 
