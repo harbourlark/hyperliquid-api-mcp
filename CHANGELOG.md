@@ -4,6 +4,8 @@ All notable changes to `hyperliquid-api-mcp` are documented here.
 
 ## Unreleased
 
+- Added read-only `watch_live_accounts` tool for monitoring up to five public accounts over WebSocket, with position, fill, order, Spot balance, funding, ledger and TWAP updates.
+
 - Added read-only `get_perp_dexs` tool for perpetual DEX deployers, collateral tokens, open interest limits and net deposits.
 
 - Added read-only `search_markets` tool for discovering perpetual markets by name, keyword and category across the default DEX and HIP-3 DEXs.

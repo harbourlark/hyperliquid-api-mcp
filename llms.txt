@@ -75,3 +75,4 @@ Public market data requires no API keys. Whenever authenticated exchange API key
 - get_account_access: inspect a public account role, address-based request limits, API wallet expiry and multisig configuration.
 - search_markets: find perpetual markets by name, keyword or category across the default DEX and HIP-3 DEXs, with current market data.
 - get_perp_dexs: inspect default and HIP-3 perpetual DEXs, their deployers, collateral tokens, open interest limits, net deposits and exchange status.
+- watch_live_accounts: monitor 1 to 5 public accounts for 1 to 30 seconds over WebSocket and report live position changes, fills, orders, Spot balances, funding, ledger entries and TWAPs.

@@ -100,6 +100,7 @@ Then configure the MCP client with:
 33. `get_account_access` (`user`, optional `wallet`, optional `expiryWarningDays`)
 34. `search_markets` (optional `query`, `category`, `dexs`, `minVolume`, `includeDelisted`, `sort`, `limit`, `offset`, `includeDescriptions`)
 35. `get_perp_dexs` (optional `dex`, `limit`, `marketLimit`)
+36. `watch_live_accounts` (`users`, optional `durationSeconds`, `channels`, `coins`, `dexs`, `limit`, `stopOnActivity`, `includeInitialData`)
 
 ## Verification
 

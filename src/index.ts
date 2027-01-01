@@ -20,6 +20,7 @@ import { listValidators } from "./validators.js";
 import { inspectAccountAccess } from "./account-access.js";
 import { searchMarkets } from "./market-search.js";
 import { inspectPerpDexs } from "./perp-dexs.js";
+import { ACCOUNT_CHANNELS, watchLiveAccounts } from "./live-accounts.js";
 import { ROUNDING_MODES, getMarketSpecifications } from "./market-specifications.js";
 import { lending, orderDetails, orderHistory, tokenDetails } from "./orders-tokens.js";
 import { inspectPredictionMarket, listPredictionMarkets, predictionAccount, twapHistory } from "./predictions.js";
@@ -1064,6 +1065,42 @@ server.tool(
   async (args) => {
     try {
       return jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...await inspectPerpDexs(client, args) });
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+server.tool(
+  "watch_live_accounts",
+  "Monitor up to 5 public Hyperliquid accounts, subaccounts or vaults for 1 to 30 seconds over WebSocket. Reports position changes across the default and HIP-3 DEXs, fills, order updates, Spot balances, funding payments, ledger entries and TWAP orders in one timeline. Initial historical snapshots are excluded from live statistics. Optionally return as soon as new activity matches the filters. Read-only; no private key is required.",
+  {
+    users: z.array(evmAddressSchema).min(1).max(5).describe("Public 0x account, subaccount, vault or API wallet addresses. API wallets resolve to their owning accounts"),
+    durationSeconds: z.number().int().min(1).max(30).optional().describe("Capture duration in seconds, including connection time (default 5)"),
+    channels: z.array(z.enum(ACCOUNT_CHANNELS)).min(1).max(7).optional().describe("Account data to monitor (default: all channels)"),
+    coins: z.array(z.string().trim().min(1)).min(1).max(10).optional().describe("Market filter, e.g. BTC, HYPE/USDC or xyz:NVDA. Spot balances and account-wide ledger entries remain unfiltered"),
+    dexs: z.array(z.string().trim().min(1).max(50)).min(1).max(3).optional().describe("Up to 3 DEXs; use default for the main Hyperliquid DEX. Omit for all perpetual DEXs. Open orders and active TWAPs then cover the default DEX"),
+    limit: z.number().int().min(1).max(50).optional().describe("Maximum items in each returned list (default 10)"),
+    stopOnActivity: z.boolean().optional().describe("End the capture when the first matching live activity arrives (default false)"),
+    includeInitialData: z.boolean().optional().describe("Include recent historical records from the first snapshot, reported separately from live activity (default false)")
+  },
+  { ...READ_ONLY_ANNOTATIONS, idempotentHint: false },
+  async (args, extra) => {
+    try {
+      const data = await watchLiveAccounts(args.users, client, coin => directory.resolveCoin(coin), async dex => {
+        const canonical = await directory.canonicalDex(dex);
+        if (!canonical) throw new Error("Unknown perpetual DEX: " + dex);
+        return canonical;
+      }, {
+        durationSeconds: args.durationSeconds ?? 5,
+        channels: args.channels ?? ACCOUNT_CHANNELS,
+        limit: args.limit ?? 10,
+        stopOnActivity: args.stopOnActivity ?? false,
+        includeInitialData: args.includeInitialData ?? false,
+        ...(args.coins ? { coins: args.coins } : {}),
+        ...(args.dexs ? { dexs: args.dexs } : {})
+      }, { testnet: isTestnet, signal: extra.signal });
+      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...data });
     } catch (err) {
       return errorResult(err);
     }

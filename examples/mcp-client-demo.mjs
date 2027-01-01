@@ -36,8 +36,8 @@ async function main() {
   try {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name);
-    if (names.length !== 35) {
-      throw new Error(`Expected 35 tools, got ${names.length}: ${names.join(", ")}`);
+    if (names.length !== 36) {
+      throw new Error(`Expected 36 tools, got ${names.length}: ${names.join(", ")}`);
     }
     console.log(`[PASS] listTools: ${names.length} tools registered (${names.join(", ")})`);
 
@@ -159,6 +159,13 @@ async function main() {
     );
     if (perpDexs.dexs?.[0]?.dex !== "default") throw new Error("Expected perpetual DEXs: " + JSON.stringify(perpDexs));
     console.log("[PASS] get_perp_dexs: " + perpDexs.dexs.map((d) => d.dex).join(", "));
+
+    const liveAccounts = parseJsonToolResult(
+      await client.callTool({ name: "watch_live_accounts", arguments: { users: [HLP_VAULT_ADDRESS], durationSeconds: 2, limit: 3 } }),
+      "watch_live_accounts"
+    );
+    if (!liveAccounts.accounts?.[0]?.positions) throw new Error("Expected live account positions: " + JSON.stringify(liveAccounts));
+    console.log("[PASS] watch_live_accounts: " + liveAccounts.accounts[0].positions.dexs.length + " DEXs, " + liveAccounts.timeline.count + " live events");
 
     console.log("All live MCP stdio smoke checks passed.");
   } finally {

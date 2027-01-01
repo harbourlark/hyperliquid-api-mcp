@@ -170,7 +170,7 @@ npx @modelcontextprotocol/inspector npx -y hyperliquid-api-mcp
 
 ## Tools reference
 
-All 35 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
+All 36 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
@@ -209,6 +209,7 @@ All 35 tools return pretty-printed JSON payloads with `network: "mainnet" | "tes
 | `get_account_access` | `user`, optional `wallet`, `expiryWarningDays`: 1..90 | Inspect account role, request limits, API wallet expiry and multisig configuration. |
 | `search_markets` | optional `query`, `category`, `dexs`, `minVolume`, `includeDelisted`, `sort`, `limit`, `offset`, `includeDescriptions` | Find perpetual markets by name, keyword or category across the default DEX and HIP-3 DEXs, with current market data. |
 | `get_perp_dexs` | optional `dex`, `limit`: 1..20, `marketLimit`: 1..50 | List perpetual DEXs with deployers, collateral, open interest limits, net deposits and exchange status. |
+| `watch_live_accounts` | `users`, optional `durationSeconds`: 1..30, `channels`, `coins`, `dexs`, `limit`: 1..50, `stopOnActivity`, `includeInitialData` | Monitor live positions, fills, orders, Spot balances, funding, ledger entries and TWAPs for up to 5 public accounts. |
 
 
 ### Coin names
@@ -961,6 +962,18 @@ The response includes category counts, exact coin names for use with other tools
 ## Inspect Hyperliquid perpetual DEXs and their limits
 
 Call `get_perp_dexs` with `{"dex": "xyz", "marketLimit": 10}` to read one HIP-3 DEX. Use `default` for the main Hyperliquid DEX, or omit `dex` to read the first DEXs in the order returned by Hyperliquid. Each DEX includes its deployer, collateral token, active and delisted market counts, open interest, 24h volume and net deposits. HIP-3 DEXs also report their open interest caps and maximum transfer notional. Each DEX reports values in its own collateral token, so totals are kept separate. If a request for one section fails, the tool returns the remaining data with warnings. This tool is read-only and needs no wallet. See [Siebly](https://siebly.com/) and the [Hyperliquid SDK documentation](https://docs.siebly.com/hyperliquid/). This tool is available from the current source; the published npm release may not yet include it.
+
+## Monitor live Hyperliquid accounts over WebSocket
+
+`watch_live_accounts` watches up to five public accounts, subaccounts or vaults for 1 to 30 seconds. For example, call it with `{"users": ["0xdfc24b077bc1425ad1dea75bcb6f8158e10df303"], "durationSeconds": 10}`. An API wallet address resolves to the account that owns it. Duplicate addresses and API wallets belonging to the same account are merged.
+
+The tool uses `WebsocketClient` from `@siebly/hyperliquid-api`. By default it captures `positions`, `fills`, `orders`, `spot`, `funding`, `ledger` and `twaps`; pass `channels` to choose a subset. Positions are grouped by perpetual DEX, including HIP-3 DEXs, because each DEX can use different collateral. Fills are summarised by market, and liquidation fills are marked with `liquidation: true`. New activity from all accounts appears in `timeline`.
+
+Hyperliquid sends recent history when a subscription starts. This history is excluded from live counts and summaries. Set `includeInitialData` to `true` to return some of those earlier records separately. Duplicate fills, order updates, funding payments and ledger entries are ignored.
+
+Use `coins` to filter markets, such as `["BTC", "HYPE/USDC", "xyz:NVDA"]`, and `dexs` for up to three DEXs, using `default` for the main DEX. Without a DEX filter, positions, fills, funding and order history cover every DEX, while current open orders and active TWAPs cover the default DEX. Spot balances and account-wide ledger entries ignore the market filter. They are included only when there is no DEX filter or when `default` is selected.
+
+Set `stopOnActivity` to `true` to return when the first matching live event arrives. If no event arrives, the tool returns at the end of the capture duration. The connection closes when the capture ends, fails or is cancelled. Up to two account captures can run at once. Only public addresses are needed; never pass a private key. See the [Hyperliquid SDK documentation](https://docs.siebly.com/hyperliquid/) and [Siebly](https://siebly.io/). This tool is available from the current source; the published npm release may not yet include it.
 
 ## Example prompts
 
