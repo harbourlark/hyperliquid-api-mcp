@@ -4,6 +4,8 @@ All notable changes to `hyperliquid-api-mcp` are documented here.
 
 ## Unreleased
 
+- Added read-only `get_market_specifications` tool for market precision, margin tiers, open interest caps and exact decimal order previews.
+
 - Added read-only `watch_live_markets` tool for bounded WebSocket captures of trades, quotes, order books, market context and candles across up to five markets.
 
 - Added read-only `get_technical_indicators` tool for multi-timeframe RSI, MACD, moving averages, Bollinger Bands, ATR and relative volume.

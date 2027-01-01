@@ -36,8 +36,8 @@ async function main() {
   try {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name);
-    if (names.length !== 31) {
-      throw new Error(`Expected 31 tools, got ${names.length}: ${names.join(", ")}`);
+    if (names.length !== 32) {
+      throw new Error(`Expected 32 tools, got ${names.length}: ${names.join(", ")}`);
     }
     console.log(`[PASS] listTools: ${names.length} tools registered (${names.join(", ")})`);
 
@@ -131,6 +131,13 @@ async function main() {
       "watch_live_markets"
     );
     console.log("[PASS] watch_live_markets: " + live.markets.map((m) => m.coin + " " + m.trades.count + " live trades").join(", "));
+
+    const specs = parseJsonToolResult(
+      await client.callTool({ name: "get_market_specifications", arguments: { markets: [{ coin: "BTC", quoteAmount: "100" }, { coin: "HYPE/USDC" }] } }),
+      "get_market_specifications"
+    );
+    if (specs.successful !== 2) throw new Error("Expected specifications for two markets: " + JSON.stringify(specs.markets));
+    console.log("[PASS] get_market_specifications: " + specs.markets.map((m) => m.coin).join(", "));
 
     console.log("All live MCP stdio smoke checks passed.");
   } finally {

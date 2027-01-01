@@ -63,7 +63,7 @@ Then configure the MCP client with:
 }
 ```
 
-## Available tools (31 read-only tools)
+## Available tools (32 read-only tools)
 
 1. `get_all_mids` (optional `coins`, optional HIP-3 `dex`)
 2. `get_order_book` (`coin`, optional `depth` 1..20, optional `nSigFigs`)
@@ -96,11 +96,12 @@ Then configure the MCP client with:
 29. `get_validators` (all optional: `search`, `user`, `status`, `period`, `sort`, `maxCommissionPct`, `limit`, `offset`)
 30. `get_technical_indicators` (`coins`, optional `intervals`, optional `history`)
 31. `watch_live_markets` (`coins`, optional `durationSeconds`, `channels`, `interval`, `minTradeNotional`, `limit`)
+32. `get_market_specifications` (`markets`, optional `priceRounding`, `sizeRounding`)
 
 ## Verification
 
 1. Call `get_all_mids` with `{ "coins": ["BTC", "ETH", "HYPE"] }` and confirm a JSON payload returns with `network: "mainnet"` (or `"testnet"`).
-2. For local clones, run `npm run typecheck && npm run smoke` to exercise all 31 tools over live MCP stdio JSON-RPC.
+2. For local clones, run `npm run typecheck && npm run smoke` to exercise all 32 tools over live MCP stdio JSON-RPC.
 
 ## Security note
 

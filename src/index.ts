@@ -17,6 +17,7 @@ import { compareCandles } from "./candle-comparison.js";
 import { getTechnicalIndicators } from "./indicators.js";
 import { LIVE_CHANNELS, watchLiveMarkets } from "./live-markets.js";
 import { listValidators } from "./validators.js";
+import { ROUNDING_MODES, getMarketSpecifications } from "./market-specifications.js";
 import { lending, orderDetails, orderHistory, tokenDetails } from "./orders-tokens.js";
 import { inspectPredictionMarket, listPredictionMarkets, predictionAccount, twapHistory } from "./predictions.js";
 import { inspectHoldings, inspectVault, listSpotMarkets, listSubaccounts } from "./holdings.js";
@@ -967,6 +968,37 @@ server.tool(
         ...(minTradeNotional !== undefined ? { minTradeNotional } : {}),
         limit
       }, { testnet: isTestnet, signal: extra.signal });
+      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...data });
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+server.tool(
+  "get_market_specifications",
+  "Get trading rules for up to 10 Hyperliquid perpetual, Spot or HIP-3 markets: asset IDs, price and size precision, minimum order values, leverage, margin tiers, margin mode and open interest caps. Optionally preview and round an order by coin size or quote amount using exact decimal arithmetic. Does not place orders.",
+  {
+    markets: z.array(z.object({
+      coin: z.string().trim().min(1).describe("Coin symbol, e.g. BTC, HYPE/USDC, xyz:NVDA"),
+      price: z.string().regex(/^\d{1,20}(?:\.\d{1,20})?$/).optional().describe("Positive limit price as a decimal string. Defaults to the live mid price, or mark price if unavailable"),
+      size: z.string().regex(/^\d{1,20}(?:\.\d{1,20})?$/).optional().describe("Positive order size in coin units as a decimal string"),
+      quoteAmount: z.string().regex(/^\d{1,20}(?:\.\d{1,20})?$/).optional().describe("Positive order value in the quote or collateral currency, converted to coin size. Use instead of size"),
+      leverage: z.number().int().min(1).max(100).optional().describe("Optional perpetual leverage for checking limits and estimating margin")
+    })).min(1).max(10).describe("Markets to inspect, each with an optional order preview"),
+    priceRounding: z.enum(ROUNDING_MODES).optional().describe("Price rounding direction (default nearest, halfway rounds up)"),
+    sizeRounding: z.enum(ROUNDING_MODES).optional().describe("Size rounding direction (default down)")
+  },
+  READ_ONLY_ANNOTATIONS,
+  async ({ markets, priceRounding = "nearest", sizeRounding = "down" }) => {
+    try {
+      const data = await getMarketSpecifications(client, markets.map(m => ({
+        coin: m.coin,
+        ...(m.price !== undefined ? { price: m.price } : {}),
+        ...(m.size !== undefined ? { size: m.size } : {}),
+        ...(m.quoteAmount !== undefined ? { quoteAmount: m.quoteAmount } : {}),
+        ...(m.leverage !== undefined ? { leverage: m.leverage } : {})
+      })), { priceRounding, sizeRounding });
       return jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...data });
     } catch (err) {
       return errorResult(err);

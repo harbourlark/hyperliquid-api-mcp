@@ -170,7 +170,7 @@ npx @modelcontextprotocol/inspector npx -y hyperliquid-api-mcp
 
 ## Tools reference
 
-All 31 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
+All 32 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
@@ -205,6 +205,7 @@ All 31 tools return pretty-printed JSON payloads with `network: "mainnet" | "tes
 | `get_validators` | optional search, user, status, period, sort, maxCommissionPct, limit, offset | Compare Hyperliquid validators by stake, uptime, predicted staking APR and commission, with optional public account delegations. |
 | `get_technical_indicators` | `coins`, optional `intervals`, `history`: 0..20 | SMA, EMA, RSI, MACD, Bollinger Bands, ATR and relative volume from closed candles across multiple timeframes. |
 | `watch_live_markets` | `coins`, optional `durationSeconds`: 1..30, `channels`, `interval`, `minTradeNotional`, `limit` | Capture live WebSocket data for up to 5 markets: trade flow, top taker wallets, spreads, order book depth, funding, open interest and candles. |
+| `get_market_specifications` | `markets`, optional `priceRounding`, `sizeRounding` | Get asset IDs, price and size increments, minimum orders, margin tiers and open interest caps for up to 10 markets, and preview rounded orders. |
 
 
 ### Coin names
@@ -936,6 +937,12 @@ By default, the tool subscribes to `trades`, `bbo`, `l2Book`, `activeAssetCtx` a
 
 Duplicate market aliases are merged. Unknown markets are listed in `failedMarkets` without discarding the other markets. `channelsWithoutData` lists selected channels that sent no messages, which can happen in quiet markets. Up to two captures can run at once. See the [Hyperliquid SDK documentation](https://docs.siebly.com/hyperliquid/) and [Siebly Hyperliquid SDK](https://siebly.io/sdk/hyperliquid/). This tool is available from the current source; the published npm release may not yet include it.
 
+## Hyperliquid market specifications and order precision
+
+Call `get_market_specifications` with `{"markets": [{"coin": "BTC", "quoteAmount": "100", "leverage": 3}, {"coin": "HYPE/USDC", "price": "50.12345", "size": "1"}, {"coin": "xyz:NVDA"}]}` to inspect market rules and preview two orders. Each entry needs a `coin` and can include `price`, either `size` or `quoteAmount`, and `leverage` for perpetual markets. Pass numeric strings so calculations use exact decimals. If the price is omitted, the tool uses the current mid price or, when there is no mid price, the mark price.
+
+Prices are rounded to the nearest valid value by default and sizes are rounded down. Set `priceRounding` or `sizeRounding` to `down`, `up` or `nearest` to change this. The result reports precision issues in the input and separately checks the rounded preview against minimum order values and leverage limits. Delisted markets still return their specifications. A failed market does not discard the others, and unavailable optional data is listed as a warning. No API key or wallet is needed, and no order is submitted. See [Siebly](https://siebly.com/) and the [Hyperliquid SDK documentation](https://docs.siebly.com/hyperliquid/). This tool is available from the current source; the published npm release may not yet include it.
+
 ## Example prompts
 
 Once connected in Claude Desktop, Cursor, or VS Code, try prompts like:
@@ -997,7 +1004,7 @@ npm run smoke
 
 ### FAQ
 
-**Do I need an API key or wallet?** No. All 31 tools read public info endpoints, and account tools only need a public `0x` address.
+**Do I need an API key or wallet?** No. All 32 tools read public info endpoints, and account tools only need a public `0x` address.
 
 **Can this server place orders or move funds?** No. It has no signing code and no exchange action calls. `estimate_order_slippage` only walks the public order book.
 

@@ -71,3 +71,4 @@ Public market data requires no API keys. Whenever authenticated exchange API key
 - get_validators: compare Hyperliquid validators by stake, uptime, predicted APR and commission, optionally including a public account's staking delegations.
 - get_technical_indicators: SMA, EMA, RSI, MACD, Bollinger Bands, ATR and relative volume across multiple timeframes.
 - watch_live_markets: capture 1 to 30 seconds of live WebSocket trades, quotes, order books, funding, open interest and candles for up to 5 markets.
+- get_market_specifications: get price and size precision, minimum orders, margin tiers and open interest caps, and preview rounded orders for up to 10 markets.
