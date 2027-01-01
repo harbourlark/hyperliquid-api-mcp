@@ -36,8 +36,8 @@ async function main() {
   try {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name);
-    if (names.length !== 32) {
-      throw new Error(`Expected 32 tools, got ${names.length}: ${names.join(", ")}`);
+    if (names.length !== 33) {
+      throw new Error(`Expected 33 tools, got ${names.length}: ${names.join(", ")}`);
     }
     console.log(`[PASS] listTools: ${names.length} tools registered (${names.join(", ")})`);
 
@@ -138,6 +138,13 @@ async function main() {
     );
     if (specs.successful !== 2) throw new Error("Expected specifications for two markets: " + JSON.stringify(specs.markets));
     console.log("[PASS] get_market_specifications: " + specs.markets.map((m) => m.coin).join(", "));
+
+    const access = parseJsonToolResult(
+      await client.callTool({ name: "get_account_access", arguments: { user: "0x0000000000000000000000000000000000000000" } }),
+      "get_account_access"
+    );
+    if (!access.accountRole) throw new Error("Expected an account role: " + JSON.stringify(access));
+    console.log("[PASS] get_account_access: " + access.accountRole.role);
 
     console.log("All live MCP stdio smoke checks passed.");
   } finally {

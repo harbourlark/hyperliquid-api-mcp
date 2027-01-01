@@ -72,3 +72,4 @@ Public market data requires no API keys. Whenever authenticated exchange API key
 - get_technical_indicators: SMA, EMA, RSI, MACD, Bollinger Bands, ATR and relative volume across multiple timeframes.
 - watch_live_markets: capture 1 to 30 seconds of live WebSocket trades, quotes, order books, funding, open interest and candles for up to 5 markets.
 - get_market_specifications: get price and size precision, minimum orders, margin tiers and open interest caps, and preview rounded orders for up to 10 markets.
+- get_account_access: inspect a public account role, address-based request limits, API wallet expiry and multisig configuration.

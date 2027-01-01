@@ -17,6 +17,7 @@ import { compareCandles } from "./candle-comparison.js";
 import { getTechnicalIndicators } from "./indicators.js";
 import { LIVE_CHANNELS, watchLiveMarkets } from "./live-markets.js";
 import { listValidators } from "./validators.js";
+import { inspectAccountAccess } from "./account-access.js";
 import { ROUNDING_MODES, getMarketSpecifications } from "./market-specifications.js";
 import { lending, orderDetails, orderHistory, tokenDetails } from "./orders-tokens.js";
 import { inspectPredictionMarket, listPredictionMarkets, predictionAccount, twapHistory } from "./predictions.js";
@@ -1000,6 +1001,24 @@ server.tool(
         ...(m.leverage !== undefined ? { leverage: m.leverage } : {})
       })), { priceRounding, sizeRounding });
       return jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...data });
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+server.tool(
+  "get_account_access",
+  "Inspect a public Hyperliquid account's role, address-based request limits, API wallet expiry and multisig configuration. An API wallet address resolves to its owning account. Optionally check whether a specific API wallet is listed. Read-only; no private key is required.",
+  {
+    user: evmAddressSchema.describe("Public 0x account, subaccount, vault or API wallet address"),
+    wallet: evmAddressSchema.optional().describe("Optional public API wallet address to check against the account's authorised API wallets"),
+    expiryWarningDays: z.number().int().min(1).max(90).optional().describe("Mark API wallets expiring within this number of days as expiring soon (default 7)")
+  },
+  READ_ONLY_ANNOTATIONS,
+  async (args) => {
+    try {
+      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...await inspectAccountAccess(client, args) });
     } catch (err) {
       return errorResult(err);
     }

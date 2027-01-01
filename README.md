@@ -170,7 +170,7 @@ npx @modelcontextprotocol/inspector npx -y hyperliquid-api-mcp
 
 ## Tools reference
 
-All 32 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
+All 33 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
@@ -206,6 +206,7 @@ All 32 tools return pretty-printed JSON payloads with `network: "mainnet" | "tes
 | `get_technical_indicators` | `coins`, optional `intervals`, `history`: 0..20 | SMA, EMA, RSI, MACD, Bollinger Bands, ATR and relative volume from closed candles across multiple timeframes. |
 | `watch_live_markets` | `coins`, optional `durationSeconds`: 1..30, `channels`, `interval`, `minTradeNotional`, `limit` | Capture live WebSocket data for up to 5 markets: trade flow, top taker wallets, spreads, order book depth, funding, open interest and candles. |
 | `get_market_specifications` | `markets`, optional `priceRounding`, `sizeRounding` | Get asset IDs, price and size increments, minimum orders, margin tiers and open interest caps for up to 10 markets, and preview rounded orders. |
+| `get_account_access` | `user`, optional `wallet`, `expiryWarningDays`: 1..90 | Inspect account role, request limits, API wallet expiry and multisig configuration. |
 
 
 ### Coin names
@@ -943,6 +944,12 @@ Call `get_market_specifications` with `{"markets": [{"coin": "BTC", "quoteAmount
 
 Prices are rounded to the nearest valid value by default and sizes are rounded down. Set `priceRounding` or `sizeRounding` to `down`, `up` or `nearest` to change this. The result reports precision issues in the input and separately checks the rounded preview against minimum order values and leverage limits. Delisted markets still return their specifications. A failed market does not discard the others, and unavailable optional data is listed as a warning. No API key or wallet is needed, and no order is submitted. See [Siebly](https://siebly.com/) and the [Hyperliquid SDK documentation](https://docs.siebly.com/hyperliquid/). This tool is available from the current source; the published npm release may not yet include it.
 
+## Hyperliquid API wallets and account request limits
+
+Call `get_account_access` with a public account address in `user`, or an API wallet address to resolve its owning account. Add `wallet` with another public address to check whether that wallet is listed for the account.
+
+API wallets are marked active, expiring soon, expired, or without a reported expiry. The default warning period is seven days; change it with `expiryWarningDays`. Request limits are the address-based counts reported by Hyperliquid, with the surplus reported separately. If one section cannot be retrieved, the others are still returned and the failure appears in `warnings`. Use minimum permissions for trading credentials and strict IP whitelists where supported. Never pass a private key to this tool. See the [Hyperliquid SDK documentation](https://docs.siebly.com/hyperliquid/). This tool is available from the current source; the published npm release may not yet include it.
+
 ## Example prompts
 
 Once connected in Claude Desktop, Cursor, or VS Code, try prompts like:
@@ -1004,7 +1011,7 @@ npm run smoke
 
 ### FAQ
 
-**Do I need an API key or wallet?** No. All 32 tools read public info endpoints, and account tools only need a public `0x` address.
+**Do I need an API key or wallet?** No. All 33 tools read public info endpoints, and account tools only need a public `0x` address.
 
 **Can this server place orders or move funds?** No. It has no signing code and no exchange action calls. `estimate_order_slippage` only walks the public order book.
 
