@@ -170,7 +170,7 @@ npx @modelcontextprotocol/inspector npx -y hyperliquid-api-mcp
 
 ## Tools reference
 
-All 40 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
+All 41 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
@@ -214,6 +214,7 @@ All 40 tools return pretty-printed JSON payloads with `network: "mainnet" | "tes
 | `get_volume_profile` | `coins`, optional `interval`, `hours`, `endTime`, `bins`, `valueAreaPct` | Estimate volume profiles, point of control, value areas and VWAP from closed candles for up to 5 markets. |
 | `get_fibonacci_retracement` | `coins`, optional `intervals`, `count`, `pivot`, `direction`, `endTime`, `from`, `to` | Calculate Fibonacci retracements and extensions for up to 5 markets across multiple timeframes. |
 | `get_rsi_divergence` | `coins`, optional `intervals`, `count`, `period`, `pivot`, `source`, `types`, `minChange`, `endTime`, `limit`, `includeSeries` | Detect regular and hidden RSI divergence for up to 5 markets across multiple timeframes. |
+| `get_golden_cross` | `coins`, optional `intervals`, `count`, `fast`, `slow`, `average`, `endTime`, `limit`, `includeSeries` | Detect golden crosses and death crosses between moving averages for up to 5 markets across multiple timeframes. |
 
 
 ### Coin names
@@ -1062,6 +1063,22 @@ The result includes the levels above and below the latest close, the number of c
 ```
 
 The `agreement` field lists matching recent divergences across different timeframes of the same market. Set `includeSeries` to receive the closing price and RSI for each candle, or `endTime` to analyse an earlier period. See the [crypto RSI divergence API guide](https://docs.siebly.com/hyperliquid/guides/crypto-rsi-divergence-api.html). This tool is available from the current source; the published npm release may not yet include it.
+
+## Golden crosses and death crosses on Hyperliquid
+
+`get_golden_cross` compares the 50-period and 200-period moving averages of closed candles for perpetual, Spot and HIP-3 markets. It reports each crossover when its candle closes and groups timeframes by whether the fast average is currently above or below the slow average.
+
+```json
+{
+  "coins": ["BTC", "ETH"],
+  "intervals": ["4h", "1d"],
+  "fast": 50,
+  "slow": 200,
+  "average": "sma"
+}
+```
+
+Set `average` to `ema` for exponential moving averages, or `endTime` to analyse an earlier period. See the [crypto golden cross API guide](https://docs.siebly.com/hyperliquid/guides/crypto-golden-cross-api.html). This tool is available from the current source; the published npm release may not yet include it.
 
 ## Example prompts
 

@@ -4,6 +4,8 @@ All notable changes to `hyperliquid-api-mcp` are documented here.
 
 ## Unreleased
 
+- Added read-only `get_golden_cross` tool for detecting moving average crossovers across multiple markets and timeframes.
+
 - Added read-only `get_rsi_divergence` tool for regular and hidden RSI divergence across multiple markets and timeframes.
 
 - Added read-only `get_fibonacci_retracement` tool for Fibonacci retracements and extensions across multiple markets and timeframes.

@@ -105,6 +105,7 @@ Then configure the MCP client with:
 38. `get_volume_profile` (`coins`, optional `interval`, `hours`, `endTime`, `bins`, `valueAreaPct`)
 39. `get_fibonacci_retracement` (`coins`, optional `intervals`, `count`, `pivot`, `direction`, `endTime`, `from`, `to`)
 40. `get_rsi_divergence` (`coins`, optional `intervals`, `count`, `period`, `pivot`, `source`, `types`, `minChange`, `endTime`, `limit`, `includeSeries`)
+41. `get_golden_cross` (`coins`, optional `intervals`, `count`, `fast`, `slow`, `average`, `endTime`, `limit`, `includeSeries`)
 
 ## Verification
 
