@@ -17,6 +17,7 @@ import { getVolumeProfiles } from "./volume-profile.js";
 import { getFibonacci } from "./fibonacci.js";
 import { getRsiDivergence } from "./rsi-divergence.js";
 import { getGoldenCross } from "./golden-cross.js";
+import { getAdx } from "./adx.js";
 import { getMacd } from "./macd.js";
 import { getSupportResistance } from "./support-resistance.js";
 import { getOrderBlocks } from "./order-blocks.js";
@@ -1434,6 +1435,31 @@ server.tool(
       return result.markets.length > 0 && result.markets.every(m => m.status === "error")
         ? { ...output, isError: true as const }
         : output;
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+server.tool(
+  "get_adx",
+  "Calculate ADX, +DI and -DI from closed candles for up to 5 Hyperliquid perpetual, Spot or HIP-3 markets across up to 5 candle timeframes. Compare trend strength and direction between timeframes and return recent directional and threshold crossings. Defaults to BTC on 1h, 4h and 1d with a period of 14. Read-only.",
+  {
+    coins: z.array(z.string().trim().min(1).max(80)).min(1).max(5).optional().describe("Coin symbols, e.g. BTC, HYPE/USDC, xyz:NVDA (default BTC)"),
+    intervals: z.array(z.enum(["5m", "15m", "1h", "4h", "1d"])).min(1).max(5).optional().describe("Distinct candle intervals (default 1h, 4h, 1d)"),
+    count: z.number().int().min(10).max(1000).optional().describe("Number of closed candles per timeframe (default 250), at least twice period"),
+    period: z.number().int().min(2).max(100).optional().describe("ADX period (default 14)"),
+    threshold: z.number().min(1).max(100).optional().describe("ADX threshold for a strong trend (default 25)"),
+    endTime: z.string().datetime({ offset: true }).optional().describe("Optional historical end time in ISO 8601 format. Each window ends at the beginning of the candle interval containing this time."),
+    limit: z.number().int().min(1).max(50).optional().describe("Maximum recent events returned per timeframe, newest first (default 10)"),
+    includeSeries: z.boolean().optional().describe("Include ADX, +DI and -DI for each candle after the latest gap (default false)")
+  },
+  READ_ONLY_ANNOTATIONS,
+  async (args) => {
+    try {
+      const result = await getAdx(client, resolveLiveCoin, args);
+      const output = jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...result });
+      return result.markets.every(m => m.status === "error") ? { ...output, isError: true as const } : output;
     } catch (err) {
       return errorResult(err);
     }

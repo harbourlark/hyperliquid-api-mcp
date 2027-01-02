@@ -215,6 +215,7 @@ All 48 tools return pretty-printed JSON payloads with `network: "mainnet" | "tes
 | `get_fibonacci_retracement` | `coins`, optional `intervals`, `count`, `pivot`, `direction`, `endTime`, `from`, `to` | Calculate Fibonacci retracements and extensions for up to 5 markets across multiple timeframes. |
 | `get_rsi_divergence` | `coins`, optional `intervals`, `count`, `period`, `pivot`, `source`, `types`, `minChange`, `endTime`, `limit`, `includeSeries` | Detect regular and hidden RSI divergence for up to 5 markets across multiple timeframes. |
 | `get_golden_cross` | `coins`, optional `intervals`, `count`, `fast`, `slow`, `average`, `endTime`, `limit`, `includeSeries` | Detect golden crosses and death crosses between moving averages for up to 5 markets across multiple timeframes. |
+| `get_adx` | optional `coins`, `intervals`, `count`, `period`, `threshold`, `endTime`, `limit`, `includeSeries` | Compare ADX, +DI and -DI across multiple markets and timeframes |
 | `get_macd` | `coins`, optional `intervals`, `count`, `fast`, `slow`, `signal`, `pivot`, `endTime`, `limit`, `includeSeries` | Calculate MACD, signal line and zero-line crosses and regular MACD divergence for up to 5 markets across multiple timeframes. |
 | `get_support_resistance` | `coins`, optional `intervals`, `count`, `pivot`, `tolerance`, `endTime`, `limit`, `maxZones`, `includeSeries` | Find support and resistance zones, breakouts, retests and classic pivot points for up to 5 markets across multiple timeframes. |
 | `get_order_blocks` | `coins`, optional `intervals`, `count`, `structure`, `displacement`, `endTime`, `limit`, `maxZones`, `includeSeries` | Detect bullish and bearish order blocks, retests and breaker blocks for up to 5 markets across multiple timeframes. |
@@ -1086,6 +1087,18 @@ The `agreement` field lists matching recent divergences across different timefra
 ```
 
 Set `average` to `ema` for exponential moving averages, or `endTime` to analyse an earlier period. See the [crypto golden cross API guide](https://docs.siebly.com/hyperliquid/guides/crypto-golden-cross-api.html). This tool is available from the current source; the published npm release may not yet include it.
+
+## ADX across Hyperliquid timeframes
+
+`get_adx` calculates the average directional index (ADX), +DI and -DI from closed candles for up to 5 perpetual, Spot or HIP-3 markets. ADX measures trend strength; +DI and -DI show direction. By default, it reads 250 candles each on the 1h, 4h and 1d timeframes and uses a period of 14.
+
+```json
+{ "coins": ["BTC", "HYPE/USDC", "xyz:NVDA"], "intervals": ["4h", "1d"], "period": 14 }
+```
+
+`alignedDirection` is `up` or `down` when every requested timeframe has that direction. `strongAlignedTrend` is true when, in addition, every timeframe has an ADX of at least 25. Change this value with `threshold`. Calculations restart after a missing candle. A timeframe without its latest closed candle returns an error, while other timeframes can still return results.
+
+Set `includeSeries` to return historical values, or `endTime` to analyse an earlier period. This tool is available from the current source; the published npm release may not yet include it.
 
 ## MACD on Hyperliquid
 

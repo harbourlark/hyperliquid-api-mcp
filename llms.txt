@@ -81,6 +81,7 @@ Public market data requires no API keys. Whenever authenticated exchange API key
 - get_fibonacci_retracement: calculate Fibonacci retracements and extensions across up to 5 markets and 5 candle timeframes, with automatic swings or manual anchors.
 - get_rsi_divergence: detect regular and hidden bullish and bearish RSI divergence across up to 5 markets and 5 candle timeframes.
 - get_golden_cross: detect golden crosses and death crosses between SMA or EMA moving averages across up to 5 markets and 5 candle timeframes.
+- get_adx: compare ADX, +DI and -DI for Hyperliquid perpetual, Spot and HIP-3 markets across multiple timeframes.
 - get_macd: calculate MACD, crossovers, histograms and divergence across up to 5 markets and 5 candle timeframes.
 - get_support_resistance: find support and resistance zones, breakouts, retests and classic pivot points across up to 5 markets and 5 candle timeframes.
 - get_order_blocks: detect bullish and bearish order blocks, retests and breaker blocks across up to 5 markets and 5 candle timeframes.
