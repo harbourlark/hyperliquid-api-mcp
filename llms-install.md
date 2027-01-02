@@ -109,6 +109,7 @@ Then configure the MCP client with:
 42. `get_macd` (`coins`, optional `intervals`, `count`, `fast`, `slow`, `signal`, `pivot`, `endTime`, `limit`, `includeSeries`)
 43. `get_support_resistance` (`coins`, optional `intervals`, `count`, `pivot`, `tolerance`, `endTime`, `limit`, `maxZones`, `includeSeries`)
 44. `get_order_blocks` (`coins`, optional `intervals`, `count`, `structure`, `displacement`, `endTime`, `limit`, `maxZones`, `includeSeries`)
+45. `get_fair_value_gaps` (`coins`, optional `intervals`, `count`, `minSize`, `endTime`, `limit`, `maxZones`, `includeSeries`)
 
 ## Verification
 
