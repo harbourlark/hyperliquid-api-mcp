@@ -170,7 +170,7 @@ npx @modelcontextprotocol/inspector npx -y hyperliquid-api-mcp
 
 ## Tools reference
 
-All 45 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
+All 46 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
@@ -219,6 +219,7 @@ All 45 tools return pretty-printed JSON payloads with `network: "mainnet" | "tes
 | `get_support_resistance` | `coins`, optional `intervals`, `count`, `pivot`, `tolerance`, `endTime`, `limit`, `maxZones`, `includeSeries` | Find support and resistance zones, breakouts, retests and classic pivot points for up to 5 markets across multiple timeframes. |
 | `get_order_blocks` | `coins`, optional `intervals`, `count`, `structure`, `displacement`, `endTime`, `limit`, `maxZones`, `includeSeries` | Detect bullish and bearish order blocks, retests and breaker blocks for up to 5 markets across multiple timeframes. |
 | `get_fair_value_gaps` | `coins`, optional `intervals`, `count`, `minSize`, `endTime`, `limit`, `maxZones`, `includeSeries` | Detect bullish and bearish fair value gaps, fills and inverse fair value gaps for up to 5 markets across multiple timeframes. |
+| `get_head_and_shoulders` | `coins`, optional `intervals`, `count`, `shoulderTolerance`, `endTime`, `limit`, `maxPatterns`, `includeSeries` | Detect head and shoulders and inverse patterns, neckline breakouts and retests for up to 5 markets across multiple timeframes. |
 
 
 ### Coin names
@@ -1140,6 +1141,16 @@ Set `displacement` to the minimum candle body as a multiple of average true rang
 ```
 
 Set `minSize` to the minimum gap size as a percentage of the middle candle's closing price (default 0.1), or `endTime` to analyse an earlier period. See the [crypto fair value gap API guide](https://docs.siebly.com/hyperliquid/guides/crypto-fair-value-gaps-api.html). This tool is available from the current source; the published npm release may not yet include it.
+
+## Head and shoulders on Hyperliquid
+
+`get_head_and_shoulders` finds head and shoulders and inverse head and shoulders patterns in closed candles for perpetual, Spot and HIP-3 markets. It returns both shoulders, the head, the neckline, the measured-move level and any breakout or retest.
+
+```json
+{"coins":["BTC","ETH"],"intervals":["4h","1d"],"shoulderTolerance":3}
+```
+
+Set `shoulderTolerance` to the maximum difference between shoulder prices as a percentage of their average (default 3), or `endTime` to analyse an earlier period. See the [crypto head and shoulders pattern API guide](https://docs.siebly.com/hyperliquid/guides/crypto-head-and-shoulders-api.html). This tool is available from the current source; the published npm release may not yet include it.
 
 ## Example prompts
 
