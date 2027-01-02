@@ -18,6 +18,7 @@ import { getFibonacci } from "./fibonacci.js";
 import { getRsiDivergence } from "./rsi-divergence.js";
 import { getGoldenCross } from "./golden-cross.js";
 import { getMacd } from "./macd.js";
+import { getSupportResistance } from "./support-resistance.js";
 import { compareCandles } from "./candle-comparison.js";
 import { getTechnicalIndicators } from "./indicators.js";
 import { LIVE_CHANNELS, watchLiveMarkets } from "./live-markets.js";
@@ -1278,6 +1279,31 @@ server.tool(
   }
 );
 
+server.tool(
+  "get_support_resistance",
+  "Find support and resistance zones, breakouts, retests and classic pivot points for up to 5 Hyperliquid perpetual, Spot or HIP-3 markets across up to 5 candle timeframes. Default pivot is 3 candles on each side and zone tolerance is 1%. Read-only.",
+  {
+    coins: z.array(z.string().trim().min(1).max(80)).min(1).max(5).describe("Coin symbols, e.g. BTC, HYPE/USDC, xyz:NVDA"),
+    intervals: z.array(z.enum(["5m", "15m", "1h", "4h", "1d"])).min(1).max(5).optional().describe("Distinct candle intervals (default 1h, 4h, 1d)"),
+    count: z.number().int().min(10).max(500).optional().describe("Number of closed candles to analyse (default 180)"),
+    pivot: z.number().int().min(1).max(20).optional().describe("Candles on each side of a swing high or low (default 3)"),
+    tolerance: z.number().min(0).max(10).optional().describe("Maximum zone width as a percentage (default 1)"),
+    endTime: z.string().datetime({ offset: true }).optional().describe("Optional historical end time in ISO 8601 format. Each window ends at the beginning of the candle interval containing this time."),
+    limit: z.number().int().min(1).max(50).optional().describe("Maximum breakout, breakdown and retest events returned, newest first (default 10)"),
+    maxZones: z.number().int().min(1).max(50).optional().describe("Maximum zones returned per series, nearest to the latest close (default 10)"),
+    includeSeries: z.boolean().optional().describe("Include OHLC candles (default false)"),
+  },
+  READ_ONLY_ANNOTATIONS,
+  async (args) => {
+    try {
+      const result = await getSupportResistance(client, resolveLiveCoin, args);
+      const output = jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...result });
+      return result.markets.every(m => m.status === "error") ? { ...output, isError: true as const } : output;
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
 async function main() {
   const transport = new StdioServerTransport();
   await server.connect(transport);

@@ -82,3 +82,4 @@ Public market data requires no API keys. Whenever authenticated exchange API key
 - get_rsi_divergence: detect regular and hidden bullish and bearish RSI divergence across up to 5 markets and 5 candle timeframes.
 - get_golden_cross: detect golden crosses and death crosses between SMA or EMA moving averages across up to 5 markets and 5 candle timeframes.
 - get_macd: calculate MACD, crossovers, histograms and divergence across up to 5 markets and 5 candle timeframes.
+- get_support_resistance: find support and resistance zones, breakouts, retests and classic pivot points across up to 5 markets and 5 candle timeframes.
