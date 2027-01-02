@@ -14,6 +14,7 @@ import { z } from "zod";
 import { estimateSlippage, rankFundingRates, orderBookImbalance } from "./analytics.js";
 import { fetchFundingHistory } from "./funding.js";
 import { getVolumeProfiles } from "./volume-profile.js";
+import { getFibonacci } from "./fibonacci.js";
 import { compareCandles } from "./candle-comparison.js";
 import { getTechnicalIndicators } from "./indicators.js";
 import { LIVE_CHANNELS, watchLiveMarkets } from "./live-markets.js";
@@ -1167,6 +1168,31 @@ server.tool(
   }
 );
 
+
+server.tool(
+  "get_fibonacci_retracement",
+  "Calculate Fibonacci retracement and extension levels for up to 5 Hyperliquid perpetual, Spot or HIP-3 markets across up to 5 candle timeframes. Detects swing highs and lows from closed candles or uses manual anchors. Returns level touches, nearby levels and price areas shared by multiple timeframes. Read-only.",
+  {
+    coins: z.array(z.string().trim().min(1).max(80)).min(1).max(5).describe("Coin symbols, e.g. BTC, HYPE/USDC, xyz:NVDA"),
+    intervals: z.array(z.enum(["5m", "15m", "1h", "4h", "1d"])).min(1).max(5).optional().describe("Distinct candle intervals (default 1h, 4h, 1d)"),
+    count: z.number().int().min(10).max(1000).optional().describe("Number of closed candles per timeframe (default 200)"),
+    pivot: z.number().int().min(1).max(20).optional().describe("Candles on each side used to confirm a swing high or low (default 3)"),
+    direction: z.enum(["auto", "up", "down"]).optional().describe("Swing direction (default auto)"),
+    endTime: z.string().datetime({ offset: true }).optional().describe("Optional historical end time in ISO 8601 format. Each window ends at the beginning of the candle interval containing this time."),
+    from: z.string().datetime({ offset: true }).optional().describe("Manual starting candle opening time. Requires to, one coin and one interval."),
+    to: z.string().datetime({ offset: true }).optional().describe("Manual ending candle opening time. Requires from.")
+  },
+  READ_ONLY_ANNOTATIONS,
+  async (args) => {
+    try {
+      const result = await getFibonacci(client, resolveLiveCoin, args);
+      const output = jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...result });
+      return result.markets.every(m => m.status === "error") ? { ...output, isError: true as const } : output;
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
 
 async function main() {
   const transport = new StdioServerTransport();

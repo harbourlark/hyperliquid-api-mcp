@@ -170,7 +170,7 @@ npx @modelcontextprotocol/inspector npx -y hyperliquid-api-mcp
 
 ## Tools reference
 
-All 38 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
+All 39 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
@@ -212,6 +212,7 @@ All 38 tools return pretty-printed JSON payloads with `network: "mainnet" | "tes
 | `watch_live_accounts` | `users`, optional `durationSeconds`: 1..30, `channels`, `coins`, `dexs`, `limit`: 1..50, `stopOnActivity`, `includeInitialData` | Monitor live positions, fills, orders, Spot balances, funding, ledger entries and TWAPs for up to 5 public accounts. |
 | `analyse_position_risk` | `users`, optional `dexs`, `scenarios`, `liquidationWarningPct`, `coins`, `sort`, `limit`: 0..100, `offset` | Analyse exposure, maintenance margin, liquidation distance, protective orders, funding and price-change scenarios for up to 3 public accounts. |
 | `get_volume_profile` | `coins`, optional `interval`, `hours`, `endTime`, `bins`, `valueAreaPct` | Estimate volume profiles, point of control, value areas and VWAP from closed candles for up to 5 markets. |
+| `get_fibonacci_retracement` | `coins`, optional `intervals`, `count`, `pivot`, `direction`, `endTime`, `from`, `to` | Calculate Fibonacci retracements and extensions for up to 5 markets across multiple timeframes. |
 
 
 ### Coin names
@@ -1030,6 +1031,21 @@ If a request fails, `complete` is `false` and `warnings` describes the missing d
 ```
 
 Set `endTime` to analyse an earlier period. Each candle's volume is spread evenly between its low and high prices, so the result and its VWAP are approximations. See the [Hyperliquid SDK documentation](https://docs.siebly.com/hyperliquid/). This tool is available from the current source; the published npm release may not yet include it.
+
+## Fibonacci retracement across Hyperliquid timeframes
+
+`get_fibonacci_retracement` calculates retracement and extension levels from closed candles for perpetual, Spot and HIP-3 markets. It finds swing highs and lows automatically. A larger `pivot` requires more candles on each side of a swing to confirm it.
+
+```json
+{
+  "coins": ["BTC", "ETH"],
+  "intervals": ["1h", "4h", "1d"],
+  "count": 200,
+  "pivot": 3
+}
+```
+
+The result includes the levels above and below the latest close, the number of candles that traded through each retracement after the swing ended, and levels within 0.25% across different timeframes. Set `endTime` for a historical period. For one market and one interval, set `from` and `to` to the opening times of two candles to choose the swing yourself. These levels are calculated from past prices and do not predict future prices. See the [crypto Fibonacci retracement API guide](https://docs.siebly.com/hyperliquid/guides/crypto-fibonacci-retracement-api.html). This tool is available from the current source; the published npm release may not yet include it.
 
 ## Example prompts
 

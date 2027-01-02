@@ -4,6 +4,8 @@ All notable changes to `hyperliquid-api-mcp` are documented here.
 
 ## Unreleased
 
+- Added read-only `get_fibonacci_retracement` tool for Fibonacci retracements and extensions across multiple markets and timeframes.
+
 - Added read-only `get_volume_profile` tool for estimated candle-based volume profiles, point of control, value areas and VWAP across up to 5 markets and historical periods.
 
 - Added read-only `analyse_position_risk` tool for exposure, maintenance margin, liquidation distance, protective order coverage, funding estimates and custom price-change scenarios across the default and HIP-3 DEXs.
