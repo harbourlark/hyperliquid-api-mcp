@@ -215,6 +215,7 @@ All 48 tools return pretty-printed JSON payloads with `network: "mainnet" | "tes
 | `get_fibonacci_retracement` | `coins`, optional `intervals`, `count`, `pivot`, `direction`, `endTime`, `from`, `to` | Calculate Fibonacci retracements and extensions for up to 5 markets across multiple timeframes. |
 | `get_rsi_divergence` | `coins`, optional `intervals`, `count`, `period`, `pivot`, `source`, `types`, `minChange`, `endTime`, `limit`, `includeSeries` | Detect regular and hidden RSI divergence for up to 5 markets across multiple timeframes. |
 | `get_golden_cross` | `coins`, optional `intervals`, `count`, `fast`, `slow`, `average`, `endTime`, `limit`, `includeSeries` | Detect golden crosses and death crosses between moving averages for up to 5 markets across multiple timeframes. |
+| `get_market_structure` | optional `coins`, `intervals`, `count`, `swing`, `breakBuffer`, `tolerance`, `endTime`, `limit`, `eventType` | Detect BOS, CHoCH and liquidity sweeps across multiple markets and timeframes |
 | `get_adx` | optional `coins`, `intervals`, `count`, `period`, `threshold`, `endTime`, `limit`, `includeSeries` | Compare ADX, +DI and -DI across multiple markets and timeframes |
 | `get_macd` | `coins`, optional `intervals`, `count`, `fast`, `slow`, `signal`, `pivot`, `endTime`, `limit`, `includeSeries` | Calculate MACD, signal line and zero-line crosses and regular MACD divergence for up to 5 markets across multiple timeframes. |
 | `get_support_resistance` | `coins`, optional `intervals`, `count`, `pivot`, `tolerance`, `endTime`, `limit`, `maxZones`, `includeSeries` | Find support and resistance zones, breakouts, retests and classic pivot points for up to 5 markets across multiple timeframes. |
@@ -1099,6 +1100,19 @@ Set `average` to `ema` for exponential moving averages, or `endTime` to analyse 
 `alignedDirection` is `up` or `down` when every requested timeframe has that direction. `strongAlignedTrend` is true when, in addition, every timeframe has an ADX of at least 25. Change this value with `threshold`. Calculations restart after a missing candle. A timeframe without its latest closed candle returns an error, while other timeframes can still return results.
 
 Set `includeSeries` to return historical values, or `endTime` to analyse an earlier period. This tool is available from the current source; the published npm release may not yet include it.
+
+## Market structure and liquidity sweeps on Hyperliquid
+
+`get_market_structure` detects break of structure (BOS), change of character (CHoCH) and liquidity sweeps from closed candles for up to 5 perpetual, Spot or HIP-3 markets. By default, it reads 250 candles each on the 1h, 4h and 1d timeframes and confirms swing points using three candles on either side.
+
+``````json
+{ "coins": ["BTC", "HYPE/USDC", "xyz:NVDA"], "intervals": ["4h", "1d"], "swing": 3 }
+``````
+
+`alignedStructure` is `bullish` or `bearish` when every requested timeframe has that structure. Each timeframe also includes confirmed swing points, clusters of equal highs and lows, and the premium or discount position of the latest close. Calculations restart after a missing candle. A timeframe without its latest closed candle returns an error, while other timeframes can still return results.
+
+Set `endTime` to analyse an earlier period, or `eventType` to return only one type of event. The [crypto market structure API guide](https://docs.siebly.com/hyperliquid/guides/crypto-market-structure-api.html) describes the detection rules. This tool is available from the current source; the published npm release may not yet include it.
+
 
 ## MACD on Hyperliquid
 

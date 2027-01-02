@@ -17,6 +17,7 @@ import { getVolumeProfiles } from "./volume-profile.js";
 import { getFibonacci } from "./fibonacci.js";
 import { getRsiDivergence } from "./rsi-divergence.js";
 import { getGoldenCross } from "./golden-cross.js";
+import { EVENT_TYPES, getMarketStructure } from "./market-structure.js";
 import { getAdx } from "./adx.js";
 import { getMacd } from "./macd.js";
 import { getSupportResistance } from "./support-resistance.js";
@@ -1458,6 +1459,32 @@ server.tool(
   async (args) => {
     try {
       const result = await getAdx(client, resolveLiveCoin, args);
+      const output = jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...result });
+      return result.markets.every(m => m.status === "error") ? { ...output, isError: true as const } : output;
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+server.tool(
+  "get_market_structure",
+  "Detect market structure, break of structure (BOS), change of character (CHoCH) and liquidity sweeps from closed candles for up to 5 Hyperliquid perpetual, Spot or HIP-3 markets across up to 5 candle timeframes. Returns confirmed swings, equal highs and lows, and premium or discount ranges. Defaults to BTC on 1h, 4h and 1d. Read-only.",
+  {
+    coins: z.array(z.string().trim().min(1).max(80)).min(1).max(5).optional().describe("Coin symbols, e.g. BTC, HYPE/USDC, xyz:NVDA (default BTC)"),
+    intervals: z.array(z.enum(["5m", "15m", "1h", "4h", "1d"])).min(1).max(5).optional().describe("Distinct candle intervals (default 1h, 4h, 1d)"),
+    count: z.number().int().min(10).max(1000).optional().describe("Number of closed candles per timeframe (default 250), at least twice swing plus 1"),
+    swing: z.number().int().min(1).max(20).optional().describe("Candles on each side used to confirm a swing point (default 3)"),
+    breakBuffer: z.number().min(0).max(5).optional().describe("Percentage beyond a swing level required for a closing break (default 0)"),
+    tolerance: z.number().min(0).max(5).optional().describe("Percentage tolerance for equal highs and equal lows (default 0.2)"),
+    endTime: z.string().datetime({ offset: true }).optional().describe("Optional historical end time in ISO 8601 format. Each window ends at the beginning of the candle interval containing this time."),
+    limit: z.number().int().min(1).max(50).optional().describe("Maximum recent events returned per timeframe, newest first (default 10)"),
+    eventType: z.enum(EVENT_TYPES).optional().describe("Return only this type of event without changing the calculated structure")
+  },
+  READ_ONLY_ANNOTATIONS,
+  async (args) => {
+    try {
+      const result = await getMarketStructure(client, resolveLiveCoin, args);
       const output = jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...result });
       return result.markets.every(m => m.status === "error") ? { ...output, isError: true as const } : output;
     } catch (err) {

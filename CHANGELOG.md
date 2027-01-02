@@ -4,6 +4,8 @@ All notable changes to `hyperliquid-api-mcp` are documented here.
 
 ## Unreleased
 
+- Added read-only `get_market_structure` tool for detecting BOS, CHoCH and liquidity sweeps across Hyperliquid perpetual, Spot and HIP-3 markets and multiple timeframes.
+
 - Added read-only `get_adx` tool for comparing ADX trend strength and direction across Hyperliquid perpetual, Spot and HIP-3 markets and multiple timeframes.
 
 - Added read-only `get_trading_capacity` tool for account buy and sell capacity across Hyperliquid perpetual and HIP-3 markets, with order previews.
