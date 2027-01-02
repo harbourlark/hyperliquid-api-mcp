@@ -170,7 +170,7 @@ npx @modelcontextprotocol/inspector npx -y hyperliquid-api-mcp
 
 ## Tools reference
 
-All 41 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
+All 42 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
@@ -215,6 +215,7 @@ All 41 tools return pretty-printed JSON payloads with `network: "mainnet" | "tes
 | `get_fibonacci_retracement` | `coins`, optional `intervals`, `count`, `pivot`, `direction`, `endTime`, `from`, `to` | Calculate Fibonacci retracements and extensions for up to 5 markets across multiple timeframes. |
 | `get_rsi_divergence` | `coins`, optional `intervals`, `count`, `period`, `pivot`, `source`, `types`, `minChange`, `endTime`, `limit`, `includeSeries` | Detect regular and hidden RSI divergence for up to 5 markets across multiple timeframes. |
 | `get_golden_cross` | `coins`, optional `intervals`, `count`, `fast`, `slow`, `average`, `endTime`, `limit`, `includeSeries` | Detect golden crosses and death crosses between moving averages for up to 5 markets across multiple timeframes. |
+| `get_macd` | `coins`, optional `intervals`, `count`, `fast`, `slow`, `signal`, `pivot`, `endTime`, `limit`, `includeSeries` | Calculate MACD, signal line and zero-line crosses and regular MACD divergence for up to 5 markets across multiple timeframes. |
 
 
 ### Coin names
@@ -1079,6 +1080,22 @@ The `agreement` field lists matching recent divergences across different timefra
 ```
 
 Set `average` to `ema` for exponential moving averages, or `endTime` to analyse an earlier period. See the [crypto golden cross API guide](https://docs.siebly.com/hyperliquid/guides/crypto-golden-cross-api.html). This tool is available from the current source; the published npm release may not yet include it.
+
+## MACD on Hyperliquid
+
+`get_macd` calculates the 12, 26 and 9 period MACD from closed candles for perpetual, Spot and HIP-3 markets. It returns the histogram, signal line and zero-line crossings, and regular bullish and bearish divergence. The comparison groups timeframes by whether MACD is above or below its signal line.
+
+```json
+{
+  "coins": ["BTC", "ETH"],
+  "intervals": ["4h", "1d"],
+  "fast": 12,
+  "slow": 26,
+  "signal": 9
+}
+```
+
+Use `pivot` to change how many candles confirm a divergence turning point, or `endTime` to analyse an earlier period. See the [crypto MACD API guide](https://docs.siebly.com/hyperliquid/guides/crypto-macd-api.html). This tool is available from the current source; the published npm release may not yet include it.
 
 ## Example prompts
 

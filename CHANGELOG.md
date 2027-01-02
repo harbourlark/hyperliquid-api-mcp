@@ -4,6 +4,8 @@ All notable changes to `hyperliquid-api-mcp` are documented here.
 
 ## Unreleased
 
+- Added read-only `get_macd` tool for MACD crossovers, histograms and divergence across multiple markets and timeframes.
+
 - Added read-only `get_golden_cross` tool for detecting moving average crossovers across multiple markets and timeframes.
 
 - Added read-only `get_rsi_divergence` tool for regular and hidden RSI divergence across multiple markets and timeframes.

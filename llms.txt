@@ -81,3 +81,4 @@ Public market data requires no API keys. Whenever authenticated exchange API key
 - get_fibonacci_retracement: calculate Fibonacci retracements and extensions across up to 5 markets and 5 candle timeframes, with automatic swings or manual anchors.
 - get_rsi_divergence: detect regular and hidden bullish and bearish RSI divergence across up to 5 markets and 5 candle timeframes.
 - get_golden_cross: detect golden crosses and death crosses between SMA or EMA moving averages across up to 5 markets and 5 candle timeframes.
+- get_macd: calculate MACD, crossovers, histograms and divergence across up to 5 markets and 5 candle timeframes.

@@ -17,6 +17,7 @@ import { getVolumeProfiles } from "./volume-profile.js";
 import { getFibonacci } from "./fibonacci.js";
 import { getRsiDivergence } from "./rsi-divergence.js";
 import { getGoldenCross } from "./golden-cross.js";
+import { getMacd } from "./macd.js";
 import { compareCandles } from "./candle-comparison.js";
 import { getTechnicalIndicators } from "./indicators.js";
 import { LIVE_CHANNELS, watchLiveMarkets } from "./live-markets.js";
@@ -1242,6 +1243,33 @@ server.tool(
   async (args) => {
     try {
       const result = await getGoldenCross(client, resolveLiveCoin, args);
+      const output = jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...result });
+      return result.markets.every(m => m.status === "error") ? { ...output, isError: true as const } : output;
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+server.tool(
+  "get_macd",
+  "Calculate MACD, its signal line and histogram, and find signal line crosses, zero-line crosses and regular divergence for up to 5 Hyperliquid perpetual, Spot or HIP-3 markets across up to 5 candle timeframes. Default periods are 12, 26 and 9. Read-only.",
+  {
+    coins: z.array(z.string().trim().min(1).max(80)).min(1).max(5).describe("Coin symbols, e.g. BTC, HYPE/USDC, xyz:NVDA"),
+    intervals: z.array(z.enum(["5m", "15m", "1h", "4h", "1d"])).min(1).max(5).optional().describe("Distinct candle intervals (default 1h, 4h, 1d)"),
+    count: z.number().int().min(10).max(500).optional().describe("Number of closed candles per timeframe (default 180). Additional earlier candles initialise MACD."),
+    fast: z.number().int().min(2).max(199).optional().describe("Fast EMA period (default 12)"),
+    slow: z.number().int().min(3).max(200).optional().describe("Slow EMA period, greater than fast (default 26)"),
+    signal: z.number().int().min(2).max(100).optional().describe("Signal line EMA period (default 9)"),
+    pivot: z.number().int().min(1).max(20).optional().describe("Candles on each side of a divergence turning point (default 5)"),
+    endTime: z.string().datetime({ offset: true }).optional().describe("Optional historical end time in ISO 8601 format. Each window ends at the beginning of the candle interval containing this time."),
+    limit: z.number().int().min(1).max(50).optional().describe("Maximum MACD events returned per timeframe, newest first (default 10)"),
+    includeSeries: z.boolean().optional().describe("Include closing prices, MACD, signal line and histogram for each candle (default false)"),
+  },
+  READ_ONLY_ANNOTATIONS,
+  async (args) => {
+    try {
+      const result = await getMacd(client, resolveLiveCoin, args);
       const output = jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...result });
       return result.markets.every(m => m.status === "error") ? { ...output, isError: true as const } : output;
     } catch (err) {

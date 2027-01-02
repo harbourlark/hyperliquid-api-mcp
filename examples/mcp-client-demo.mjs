@@ -36,8 +36,8 @@ async function main() {
   try {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name);
-    if (names.length !== 41) {
-      throw new Error(`Expected 41 tools, got ${names.length}: ${names.join(", ")}`);
+    if (names.length !== 42) {
+      throw new Error(`Expected 42 tools, got ${names.length}: ${names.join(", ")}`);
     }
     console.log(`[PASS] listTools: ${names.length} tools registered (${names.join(", ")})`);
 
