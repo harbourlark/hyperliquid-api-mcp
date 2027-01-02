@@ -13,6 +13,7 @@ import {
 import { z } from "zod";
 import { estimateSlippage, rankFundingRates, orderBookImbalance } from "./analytics.js";
 import { fetchFundingHistory } from "./funding.js";
+import { getVolumeProfiles } from "./volume-profile.js";
 import { compareCandles } from "./candle-comparison.js";
 import { getTechnicalIndicators } from "./indicators.js";
 import { LIVE_CHANNELS, watchLiveMarkets } from "./live-markets.js";
@@ -1140,6 +1141,32 @@ server.tool(
     }
   }
 );
+
+server.tool(
+  "get_volume_profile",
+  "Estimate volume profiles for up to 5 Hyperliquid perpetual, Spot or HIP-3 markets from closed candles. Returns price bins, point of control, value area, approximate VWAP and high-volume price ranges above and below the latest close. Supports historical periods. Read-only.",
+  {
+    coins: z.array(z.string().trim().min(1).max(80)).min(1).max(5).describe("Coin symbols, e.g. BTC, HYPE/USDC, xyz:NVDA"),
+    interval: z.enum(["5m", "15m", "1h", "4h", "1d"]).optional().describe("Candle interval (default 1h)"),
+    hours: z.number().positive().max(2160).optional().describe("Lookback in hours (default 168). Maximum 1000 candles per market."),
+    endTime: z.string().datetime({ offset: true }).optional().describe("Optional historical end time in ISO 8601 format. The window ends at the beginning of the candle interval containing this time."),
+    bins: z.number().int().min(5).max(50).optional().describe("Number of equally sized price bins (default 20)"),
+    valueAreaPct: z.number().min(10).max(100).optional().describe("Percentage of volume in the value area (default 70)")
+  },
+  READ_ONLY_ANNOTATIONS,
+  async (args) => {
+    try {
+      const result = await getVolumeProfiles(client, resolveLiveCoin, args);
+      if (result.markets.every(m => m.status === "error")) {
+        return { ...jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...result }), isError: true as const };
+      }
+      return jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...result });
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
 
 async function main() {
   const transport = new StdioServerTransport();

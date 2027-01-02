@@ -170,7 +170,7 @@ npx @modelcontextprotocol/inspector npx -y hyperliquid-api-mcp
 
 ## Tools reference
 
-All 37 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
+All 38 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
@@ -211,6 +211,7 @@ All 37 tools return pretty-printed JSON payloads with `network: "mainnet" | "tes
 | `get_perp_dexs` | optional `dex`, `limit`: 1..20, `marketLimit`: 1..50 | List perpetual DEXs with deployers, collateral, open interest limits, net deposits and exchange status. |
 | `watch_live_accounts` | `users`, optional `durationSeconds`: 1..30, `channels`, `coins`, `dexs`, `limit`: 1..50, `stopOnActivity`, `includeInitialData` | Monitor live positions, fills, orders, Spot balances, funding, ledger entries and TWAPs for up to 5 public accounts. |
 | `analyse_position_risk` | `users`, optional `dexs`, `scenarios`, `liquidationWarningPct`, `coins`, `sort`, `limit`: 0..100, `offset` | Analyse exposure, maintenance margin, liquidation distance, protective orders, funding and price-change scenarios for up to 3 public accounts. |
+| `get_volume_profile` | `coins`, optional `interval`, `hours`, `endTime`, `bins`, `valueAreaPct` | Estimate volume profiles, point of control, value areas and VWAP from closed candles for up to 5 markets. |
 
 
 ### Coin names
@@ -1013,6 +1014,22 @@ Without `scenarios`, the tool tests market-wide price changes of -20%, -10%, -5%
 The tool also lists active stop-loss and take-profit orders and calculates how much of each position they cover. Stop-loss orders that trigger only at or beyond the liquidation price are flagged and excluded from stop-loss coverage. Positions are sorted by proximity to liquidation unless `sort` is `size`. Use `coins` to filter the displayed positions; account summaries and scenarios still include every position.
 
 If a request fails, `complete` is `false` and `warnings` describes the missing data. Unified accounts and portfolio margin accounts can use additional collateral that these estimates do not include. The tool only reads public data and does not place or change orders. It uses the [`@siebly/hyperliquid-api`](https://github.com/sieblyio/hyperliquid-api) SDK; see the [Hyperliquid SDK documentation](https://docs.siebly.com/hyperliquid/). This tool is available from the current source; the published npm release may not yet include it.
+
+## Volume profiles from Hyperliquid candles
+
+`get_volume_profile` returns the estimated volume traded at different prices for up to five perpetual, Spot or HIP-3 markets. It uses closed candles only. The point of control is the price bin with the most volume. The value area starts there and expands into neighbouring bins until it contains the requested share of volume, 70% by default.
+
+```json
+{
+  "coins": ["BTC", "ETH", "HYPE/USDC"],
+  "interval": "1h",
+  "hours": 168,
+  "bins": 20,
+  "valueAreaPct": 70
+}
+```
+
+Set `endTime` to analyse an earlier period. Each candle's volume is spread evenly between its low and high prices, so the result and its VWAP are approximations. See the [Hyperliquid SDK documentation](https://docs.siebly.com/hyperliquid/). This tool is available from the current source; the published npm release may not yet include it.
 
 ## Example prompts
 
