@@ -170,7 +170,7 @@ npx @modelcontextprotocol/inspector npx -y hyperliquid-api-mcp
 
 ## Tools reference
 
-All 47 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
+All 48 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
@@ -221,6 +221,7 @@ All 47 tools return pretty-printed JSON payloads with `network: "mainnet" | "tes
 | `get_fair_value_gaps` | `coins`, optional `intervals`, `count`, `minSize`, `endTime`, `limit`, `maxZones`, `includeSeries` | Detect bullish and bearish fair value gaps, fills and inverse fair value gaps for up to 5 markets across multiple timeframes. |
 | `get_head_and_shoulders` | `coins`, optional `intervals`, `count`, `shoulderTolerance`, `endTime`, `limit`, `maxPatterns`, `includeSeries` | Detect head and shoulders and inverse patterns, neckline breakouts and retests for up to 5 markets across multiple timeframes. |
 | `get_trend_lines` | `coins`, optional `intervals`, `count`, `tolerance`, `endTime`, `limit`, `maxPatterns`, `includeSeries` | Draw rising and falling trend lines and channels and detect breakouts for up to 5 markets across multiple timeframes. |
+| `get_trading_capacity` | `user`, optional `coins`, `orders` | Buy and sell capacity, leverage, positions and open orders for up to 10 perpetual markets, with optional order previews. |
 
 
 ### Coin names
@@ -1162,6 +1163,16 @@ Set `shoulderTolerance` to the maximum difference between shoulder prices as a p
 ```
 
 Set `tolerance` to the touch and break threshold as a percentage of the line price (default 0.5), or `endTime` to analyse an earlier period. See the [crypto trend lines API guide](https://docs.siebly.com/hyperliquid/guides/crypto-trend-lines-api.html). This tool is available from the current source; the published npm release may not yet include it.
+
+## Check Hyperliquid trading capacity before ordering
+
+`get_trading_capacity` reads a public account's maximum buy and sell sizes, leverage, available amounts, current position and open orders on up to 10 default perpetual and HIP-3 markets. It uses `RestClient.getActiveAssetData()` and related read methods from `@siebly/hyperliquid-api`. If you supply an API wallet address, the tool reads the account that authorised the wallet. Omit `coins` to discover markets from the account's current positions and open orders across all perpetual DEXs.
+
+```json
+{"user":"0xdfc24b077bc1425ad1dea75bcb6f8158e10df303","coins":["BTC","ETH","xyz:NVDA"],"orders":[{"coin":"BTC","side":"buy","notional":1000}]}
+```
+
+Each optional order preview checks size precision and the reported capacity, and calculates the position after a full fill. Previews are independent. The reported sizes are snapshots, and markets on the same DEX can share margin. See the [crypto margin API guide](https://docs.siebly.com/hyperliquid/guides/crypto-margin-api.html) and [Siebly](https://siebly.com/). This tool is available from the current source; the published npm release may not yet include it.
 
 ## Example prompts
 

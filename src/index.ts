@@ -23,6 +23,7 @@ import { getOrderBlocks } from "./order-blocks.js";
 import { getFairValueGaps } from "./fair-value-gaps.js";
 import { getHeadAndShoulders } from "./head-and-shoulders.js";
 import { getTrendLines } from "./trend-lines.js";
+import { getTradingCapacity } from "./trading-capacity.js";
 import { compareCandles } from "./candle-comparison.js";
 import { getTechnicalIndicators } from "./indicators.js";
 import { LIVE_CHANNELS, watchLiveMarkets } from "./live-markets.js";
@@ -1399,6 +1400,40 @@ server.tool(
       const result = await getTrendLines(client, resolveLiveCoin, args);
       const output = jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...result });
       return result.markets.every(m => m.status === "error") ? { ...output, isError: true as const } : output;
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+server.tool(
+  "get_trading_capacity",
+  "Read a public Hyperliquid account's buy and sell capacity, leverage, positions and open orders for up to 10 default perpetual or HIP-3 markets. Omit coins to discover markets from current positions and open orders. Optionally preview proposed orders without submitting them. Read-only.",
+  {
+    user: evmAddressSchema.describe("Public 0x address of the account, vault or API wallet"),
+    coins: z.array(z.string().trim().min(1).max(80)).min(1).max(10).optional().describe("Perpetual markets, e.g. BTC, ETH, xyz:NVDA. Omit to discover current positions and open orders."),
+    orders: z.array(z.object({
+      coin: z.string().trim().min(1).max(80),
+      side: z.enum(["buy", "sell"]),
+      size: z.number().positive().optional().describe("Order size in coin units. Provide either size or notional."),
+      notional: z.number().positive().optional().describe("Order value in the market's collateral currency. Rounded down to the market's size decimals."),
+      price: z.number().positive().optional().describe("Limit price. Defaults to the current mark price."),
+      reduceOnly: z.boolean().optional().describe("Check whether the order only reduces the current position (default false)")
+    })).min(1).max(10).optional().describe("Optional orders to preview independently. No order is submitted.")
+  },
+  READ_ONLY_ANNOTATIONS,
+  async (args) => {
+    try {
+      for (const [index, order] of (args.orders ?? []).entries()) {
+        if ((order.size === undefined) === (order.notional === undefined)) {
+          throw new Error("Order " + index + " must provide exactly one of size or notional.");
+        }
+      }
+      const result = await getTradingCapacity(client, resolveLiveCoin, args);
+      const output = jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...result });
+      return result.markets.length > 0 && result.markets.every(m => m.status === "error")
+        ? { ...output, isError: true as const }
+        : output;
     } catch (err) {
       return errorResult(err);
     }

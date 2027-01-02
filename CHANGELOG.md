@@ -4,6 +4,8 @@ All notable changes to `hyperliquid-api-mcp` are documented here.
 
 ## Unreleased
 
+- Added read-only `get_trading_capacity` tool for account buy and sell capacity across Hyperliquid perpetual and HIP-3 markets, with order previews.
+
 - Added read-only `get_support_resistance` tool for support and resistance zones, breakouts, retests and classic pivot points across multiple markets and timeframes.
 
 - Added read-only `get_trend_lines` tool for rising and falling trend lines, channels, breakouts and retests across multiple markets and timeframes.
