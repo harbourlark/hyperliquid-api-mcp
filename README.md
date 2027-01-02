@@ -170,7 +170,7 @@ npx @modelcontextprotocol/inspector npx -y hyperliquid-api-mcp
 
 ## Tools reference
 
-All 43 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
+All 44 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
@@ -217,6 +217,7 @@ All 43 tools return pretty-printed JSON payloads with `network: "mainnet" | "tes
 | `get_golden_cross` | `coins`, optional `intervals`, `count`, `fast`, `slow`, `average`, `endTime`, `limit`, `includeSeries` | Detect golden crosses and death crosses between moving averages for up to 5 markets across multiple timeframes. |
 | `get_macd` | `coins`, optional `intervals`, `count`, `fast`, `slow`, `signal`, `pivot`, `endTime`, `limit`, `includeSeries` | Calculate MACD, signal line and zero-line crosses and regular MACD divergence for up to 5 markets across multiple timeframes. |
 | `get_support_resistance` | `coins`, optional `intervals`, `count`, `pivot`, `tolerance`, `endTime`, `limit`, `maxZones`, `includeSeries` | Find support and resistance zones, breakouts, retests and classic pivot points for up to 5 markets across multiple timeframes. |
+| `get_order_blocks` | `coins`, optional `intervals`, `count`, `structure`, `displacement`, `endTime`, `limit`, `maxZones`, `includeSeries` | Detect bullish and bearish order blocks, retests and breaker blocks for up to 5 markets across multiple timeframes. |
 
 
 ### Coin names
@@ -1118,6 +1119,16 @@ Use `pivot` to change how many candles confirm a divergence turning point, or `e
 ```
 
 Set `tolerance` to the maximum zone width as a percentage (default 1), or `endTime` to analyse an earlier period. See the [crypto support and resistance API guide](https://docs.siebly.com/hyperliquid/guides/crypto-support-resistance-api.html). This tool is available from the current source; the published npm release may not yet include it.
+
+## Order blocks on Hyperliquid
+
+`get_order_blocks` finds the last opposing candle before a large price move in closed candles for perpetual, Spot and HIP-3 markets. It returns the nearest active bullish and bearish order blocks, retests and breaker blocks.
+
+```json
+{"coins":["BTC","ETH"],"intervals":["4h","1d"],"structure":3,"displacement":1.5}
+```
+
+Set `displacement` to the minimum candle body as a multiple of average true range (default 1.5), or `endTime` to analyse an earlier period. See the [crypto order blocks API guide](https://docs.siebly.com/hyperliquid/guides/crypto-order-blocks-api.html). This tool is available from the current source; the published npm release may not yet include it.
 
 ## Example prompts
 

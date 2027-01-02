@@ -108,6 +108,7 @@ Then configure the MCP client with:
 41. `get_golden_cross` (`coins`, optional `intervals`, `count`, `fast`, `slow`, `average`, `endTime`, `limit`, `includeSeries`)
 42. `get_macd` (`coins`, optional `intervals`, `count`, `fast`, `slow`, `signal`, `pivot`, `endTime`, `limit`, `includeSeries`)
 43. `get_support_resistance` (`coins`, optional `intervals`, `count`, `pivot`, `tolerance`, `endTime`, `limit`, `maxZones`, `includeSeries`)
+44. `get_order_blocks` (`coins`, optional `intervals`, `count`, `structure`, `displacement`, `endTime`, `limit`, `maxZones`, `includeSeries`)
 
 ## Verification
 
