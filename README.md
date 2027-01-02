@@ -170,7 +170,7 @@ npx @modelcontextprotocol/inspector npx -y hyperliquid-api-mcp
 
 ## Tools reference
 
-All 46 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
+All 47 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
@@ -220,6 +220,7 @@ All 46 tools return pretty-printed JSON payloads with `network: "mainnet" | "tes
 | `get_order_blocks` | `coins`, optional `intervals`, `count`, `structure`, `displacement`, `endTime`, `limit`, `maxZones`, `includeSeries` | Detect bullish and bearish order blocks, retests and breaker blocks for up to 5 markets across multiple timeframes. |
 | `get_fair_value_gaps` | `coins`, optional `intervals`, `count`, `minSize`, `endTime`, `limit`, `maxZones`, `includeSeries` | Detect bullish and bearish fair value gaps, fills and inverse fair value gaps for up to 5 markets across multiple timeframes. |
 | `get_head_and_shoulders` | `coins`, optional `intervals`, `count`, `shoulderTolerance`, `endTime`, `limit`, `maxPatterns`, `includeSeries` | Detect head and shoulders and inverse patterns, neckline breakouts and retests for up to 5 markets across multiple timeframes. |
+| `get_trend_lines` | `coins`, optional `intervals`, `count`, `tolerance`, `endTime`, `limit`, `maxPatterns`, `includeSeries` | Draw rising and falling trend lines and channels and detect breakouts for up to 5 markets across multiple timeframes. |
 
 
 ### Coin names
@@ -1151,6 +1152,16 @@ Set `minSize` to the minimum gap size as a percentage of the middle candle's clo
 ```
 
 Set `shoulderTolerance` to the maximum difference between shoulder prices as a percentage of their average (default 3), or `endTime` to analyse an earlier period. See the [crypto head and shoulders pattern API guide](https://docs.siebly.com/hyperliquid/guides/crypto-head-and-shoulders-api.html). This tool is available from the current source; the published npm release may not yet include it.
+
+## Trend lines on Hyperliquid
+
+`get_trend_lines` draws rising trend lines through higher swing lows and falling trend lines through lower swing highs in closed candles. It works with perpetual, Spot and HIP-3 markets and returns the anchors, touches, parallel channel and any breakout, retest or false break.
+
+```json
+{"coins":["BTC","ETH"],"intervals":["4h","1d"],"tolerance":0.5}
+```
+
+Set `tolerance` to the touch and break threshold as a percentage of the line price (default 0.5), or `endTime` to analyse an earlier period. See the [crypto trend lines API guide](https://docs.siebly.com/hyperliquid/guides/crypto-trend-lines-api.html). This tool is available from the current source; the published npm release may not yet include it.
 
 ## Example prompts
 

@@ -86,3 +86,4 @@ Public market data requires no API keys. Whenever authenticated exchange API key
 - get_order_blocks: detect bullish and bearish order blocks, retests and breaker blocks across up to 5 markets and 5 candle timeframes.
 - get_fair_value_gaps: detect bullish and bearish fair value gaps, fills and inverse fair value gaps across up to 5 markets and 5 candle timeframes.
 - get_head_and_shoulders: detect head and shoulders and inverse patterns, neckline breakouts and retests across up to 5 markets and 5 candle timeframes.
+- get_trend_lines: draw rising and falling trend lines and channels and detect breakouts across up to 5 markets and 5 candle timeframes.
