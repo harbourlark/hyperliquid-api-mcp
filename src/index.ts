@@ -15,6 +15,7 @@ import { estimateSlippage, rankFundingRates, orderBookImbalance } from "./analyt
 import { fetchFundingHistory } from "./funding.js";
 import { getVolumeProfiles } from "./volume-profile.js";
 import { getFibonacci } from "./fibonacci.js";
+import { getRsiDivergence } from "./rsi-divergence.js";
 import { compareCandles } from "./candle-comparison.js";
 import { getTechnicalIndicators } from "./indicators.js";
 import { LIVE_CHANNELS, watchLiveMarkets } from "./live-markets.js";
@@ -1186,6 +1187,34 @@ server.tool(
   async (args) => {
     try {
       const result = await getFibonacci(client, resolveLiveCoin, args);
+      const output = jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...result });
+      return result.markets.every(m => m.status === "error") ? { ...output, isError: true as const } : output;
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+server.tool(
+  "get_rsi_divergence",
+  "Detect regular and hidden bullish and bearish RSI divergence for up to 5 Hyperliquid perpetual, Spot or HIP-3 markets across up to 5 candle timeframes. Uses closed candles and reports confirmation times, invalidation and agreement between timeframes. Read-only.",
+  {
+    coins: z.array(z.string().trim().min(1).max(80)).min(1).max(5).describe("Coin symbols, e.g. BTC, HYPE/USDC, xyz:NVDA"),
+    intervals: z.array(z.enum(["5m", "15m", "1h", "4h", "1d"])).min(1).max(5).optional().describe("Distinct candle intervals (default 1h, 4h, 1d)"),
+    count: z.number().int().min(30).max(500).optional().describe("Number of closed candles per timeframe (default 200). Additional earlier candles initialise RSI."),
+    period: z.number().int().min(2).max(50).optional().describe("RSI period (default 14)"),
+    pivot: z.number().int().min(1).max(10).optional().describe("Candles on each side used to confirm an RSI pivot (default 5)"),
+    source: z.enum(["close", "high-low"]).optional().describe("Compare closing prices or candle highs and lows (default close)"),
+    types: z.array(z.enum(["regular-bullish", "regular-bearish", "hidden-bullish", "hidden-bearish"])).min(1).max(4).optional().describe("Divergence types to return (default all four)"),
+    minChange: z.number().min(0).max(100).optional().describe("Minimum RSI difference between two pivots (default 1)"),
+    endTime: z.string().datetime({ offset: true }).optional().describe("Optional historical end time in ISO 8601 format. Each window ends at the beginning of the candle interval containing this time."),
+    limit: z.number().int().min(1).max(50).optional().describe("Maximum divergences returned per timeframe, newest first (default 10)"),
+    includeSeries: z.boolean().optional().describe("Include closing prices and RSI for each candle (default false)"),
+  },
+  READ_ONLY_ANNOTATIONS,
+  async (args) => {
+    try {
+      const result = await getRsiDivergence(client, resolveLiveCoin, args);
       const output = jsonResult({ network: isTestnet ? "testnet" : "mainnet", ...result });
       return result.markets.every(m => m.status === "error") ? { ...output, isError: true as const } : output;
     } catch (err) {

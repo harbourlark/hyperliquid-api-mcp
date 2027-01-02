@@ -4,6 +4,8 @@ All notable changes to `hyperliquid-api-mcp` are documented here.
 
 ## Unreleased
 
+- Added read-only `get_rsi_divergence` tool for regular and hidden RSI divergence across multiple markets and timeframes.
+
 - Added read-only `get_fibonacci_retracement` tool for Fibonacci retracements and extensions across multiple markets and timeframes.
 
 - Added read-only `get_volume_profile` tool for estimated candle-based volume profiles, point of control, value areas and VWAP across up to 5 markets and historical periods.

@@ -170,7 +170,7 @@ npx @modelcontextprotocol/inspector npx -y hyperliquid-api-mcp
 
 ## Tools reference
 
-All 39 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
+All 40 tools return pretty-printed JSON payloads with `network: "mainnet" | "testnet"` and structured `isError: true` responses on failure.
 
 | Tool | Parameters | Description |
 | --- | --- | --- |
@@ -213,6 +213,7 @@ All 39 tools return pretty-printed JSON payloads with `network: "mainnet" | "tes
 | `analyse_position_risk` | `users`, optional `dexs`, `scenarios`, `liquidationWarningPct`, `coins`, `sort`, `limit`: 0..100, `offset` | Analyse exposure, maintenance margin, liquidation distance, protective orders, funding and price-change scenarios for up to 3 public accounts. |
 | `get_volume_profile` | `coins`, optional `interval`, `hours`, `endTime`, `bins`, `valueAreaPct` | Estimate volume profiles, point of control, value areas and VWAP from closed candles for up to 5 markets. |
 | `get_fibonacci_retracement` | `coins`, optional `intervals`, `count`, `pivot`, `direction`, `endTime`, `from`, `to` | Calculate Fibonacci retracements and extensions for up to 5 markets across multiple timeframes. |
+| `get_rsi_divergence` | `coins`, optional `intervals`, `count`, `period`, `pivot`, `source`, `types`, `minChange`, `endTime`, `limit`, `includeSeries` | Detect regular and hidden RSI divergence for up to 5 markets across multiple timeframes. |
 
 
 ### Coin names
@@ -1046,6 +1047,21 @@ Set `endTime` to analyse an earlier period. Each candle's volume is spread evenl
 ```
 
 The result includes the levels above and below the latest close, the number of candles that traded through each retracement after the swing ended, and levels within 0.25% across different timeframes. Set `endTime` for a historical period. For one market and one interval, set `from` and `to` to the opening times of two candles to choose the swing yourself. These levels are calculated from past prices and do not predict future prices. See the [crypto Fibonacci retracement API guide](https://docs.siebly.com/hyperliquid/guides/crypto-fibonacci-retracement-api.html). This tool is available from the current source; the published npm release may not yet include it.
+
+## RSI divergence across Hyperliquid timeframes
+
+`get_rsi_divergence` detects regular and hidden bullish and bearish RSI divergence from closed candles for perpetual, Spot and HIP-3 markets. It uses a 14-period RSI by default and reports when each divergence was confirmed and whether a later close invalidated it.
+
+```json
+{
+  "coins": ["BTC", "ETH"],
+  "intervals": ["1h", "4h", "1d"],
+  "count": 200,
+  "types": ["regular-bullish", "regular-bearish"]
+}
+```
+
+The `agreement` field lists matching recent divergences across different timeframes of the same market. Set `includeSeries` to receive the closing price and RSI for each candle, or `endTime` to analyse an earlier period. See the [crypto RSI divergence API guide](https://docs.siebly.com/hyperliquid/guides/crypto-rsi-divergence-api.html). This tool is available from the current source; the published npm release may not yet include it.
 
 ## Example prompts
 
